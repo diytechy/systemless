@@ -1,0 +1,40 @@
+#!/bin/sh
+# pre-push: the last check before publication. Scans every outgoing commit
+# that no remote has yet, one at a time, including its author, message and
+# changes, so a value added in one commit and removed in a later one is still
+# caught. Commits already on a remote (for example the upstream project's
+# history in this fork) are public already and are not rescanned. A merge
+# commit's author and message are scanned but not its diff, which for a fork
+# is mostly the upstream code it merges; pre-commit has already scanned the
+# commits on both sides. See privacy-scan.sh.
+set -e
+HOOK_NAME=pre-push
+. "$(git rev-parse --show-toplevel)/.githooks/privacy-scan.sh"
+
+ZERO=0000000000000000000000000000000000000000
+status=0
+note=$(mktemp)
+trap 'rm -f "$note"' EXIT
+
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  case "$local_sha" in "$ZERO"|"") continue ;; esac
+  for commit in $(git rev-list "$local_sha" --not --remotes); do
+    if [ "$(git rev-list --parents -n 1 "$commit" | wc -w)" -gt 2 ]; then
+      git log -1 --format='Author: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' "$commit" > "$note"
+      set -- --message "$note"
+    else
+      set -- --range "$commit^!"
+    fi
+    if ! scan "$@" >/dev/null 2>&1; then
+      echo "pre-push: commit $commit carries private or secret information:" >&2
+      scan "$@" >&2 || true
+      status=1
+    fi
+  done
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: BLOCKED. Fix those commits before pushing; once pushed to a" >&2
+  echo "  public repository, history cannot be recalled." >&2
+fi
+exit "$status"

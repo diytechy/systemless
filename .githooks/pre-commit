@@ -1,0 +1,11 @@
+#!/bin/sh
+# pre-commit: refuse a commit whose author identity or staged changes carry
+# private or secret information. See privacy-scan.sh.
+set -e
+HOOK_NAME=pre-commit
+. "$(git rev-parse --show-toplevel)/.githooks/privacy-scan.sh"
+
+# The author first: in a public repository a personal name or email in the
+# commit metadata is published like any file. A no-reply address passes.
+scan --author
+scan

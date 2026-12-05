@@ -1,34 +1,43 @@
 #!/bin/sh
 # pre-push: the last check before publication. Scans every outgoing commit
-# that no remote has yet, one at a time, including its author, message and
-# changes, so a value added in one commit and removed in a later one is still
-# caught. Commits already on a remote (for example the upstream project's
-# history in this fork) are public already and are not rescanned. A merge
-# commit's author and message are scanned but not its diff, which for a fork
-# is mostly the upstream code it merges; pre-commit has already scanned the
-# commits on both sides. See privacy-scan.sh.
+# that the remote being pushed to does not have yet, one at a time: its author,
+# committer and message, and its changes, so a value added in one commit and
+# removed in a later one is still caught. For a merge, the changes scanned are
+# its own conflict resolutions (git's combined diff), not the whole merged
+# branch, which in a fork is mostly the upstream project's public code.
+# See privacy-scan.sh.
 set -e
 HOOK_NAME=pre-push
 . "$(git rev-parse --show-toplevel)/.githooks/privacy-scan.sh"
 
+remote="$1"
 ZERO=0000000000000000000000000000000000000000
 status=0
 note=$(mktemp)
 trap 'rm -f "$note"' EXIT
 
+check() {  # check <commit> <scanner args...>
+  commit="$1"; shift
+  if ! scan "$@" >/dev/null 2>&1; then
+    echo "pre-push: commit $commit carries private or secret information:" >&2
+    scan "$@" >&2 || true
+    status=1
+  fi
+}
+
 while read -r _local_ref local_sha _remote_ref _remote_sha; do
   case "$local_sha" in "$ZERO"|"") continue ;; esac
-  for commit in $(git rev-list "$local_sha" --not --remotes); do
+  outgoing=$(git rev-list "$local_sha" --not --remotes="$remote") \
+    || refuse "cannot list the commits outgoing to $remote."
+  for commit in $outgoing; do
+    git log -1 --format='Author: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' "$commit" > "$note" \
+      || refuse "cannot read commit $commit."
+    check "$commit" --message "$note"
     if [ "$(git rev-list --parents -n 1 "$commit" | wc -w)" -gt 2 ]; then
-      git log -1 --format='Author: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' "$commit" > "$note"
-      set -- --message "$note"
+      git show --cc --format= "$commit" > "$note" || refuse "cannot read merge $commit."
+      check "$commit" --message "$note"
     else
-      set -- --range "$commit^!"
-    fi
-    if ! scan "$@" >/dev/null 2>&1; then
-      echo "pre-push: commit $commit carries private or secret information:" >&2
-      scan "$@" >&2 || true
-      status=1
+      check "$commit" --range "$commit^!"
     fi
   done
 done

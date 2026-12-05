@@ -3,7 +3,8 @@
 # changes, carry private or secret information. See privacy-scan.sh.
 set -e
 HOOK_NAME=pre-commit
-. "$(git rev-parse --show-toplevel)/.githooks/privacy-scan.sh"
+HOOK_DIR=$(dirname "$0")  # this folder, wherever core.hooksPath points
+. "$HOOK_DIR/privacy-scan.sh"
 
 # Identity first: in a public repository a personal name or email in the
 # commit metadata is published like any file. A no-reply address passes.

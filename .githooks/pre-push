@@ -8,7 +8,8 @@
 # See privacy-scan.sh.
 set -e
 HOOK_NAME=pre-push
-. "$(git rev-parse --show-toplevel)/.githooks/privacy-scan.sh"
+HOOK_DIR=$(dirname "$0")  # this folder, wherever core.hooksPath points
+. "$HOOK_DIR/privacy-scan.sh"
 
 remote="$1"
 ZERO=0000000000000000000000000000000000000000
@@ -42,7 +43,7 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
       check "$commit" --message "$note"
       # The combined diff shows a binary file as one line; decode the ones the
       # merge changed (a UTF-16 export, say) and scan them too.
-      "$PY" "$REPO_ROOT/.githooks/merge-blobs.py" "$SCANNER" "$commit" > "$note" \
+      "$PY" "$HOOK_DIR/merge-blobs.py" "$SCANNER" "$commit" > "$note" \
         || refuse "cannot read the binary files merge $commit changed."
       check "$commit" --message "$note"
     else

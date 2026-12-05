@@ -12,6 +12,12 @@
 # privacy layer on and must say `true`.
 #
 # Enable once per clone:  git config core.hooksPath .githooks
+#
+# The canonical copy of these hooks is HomeHub's scripts/privacy/public-repo-hooks/.
+# A fork whose branches do not all carry a .githooks folder (sure) keeps a copy
+# in .git/privacy-hooks with core.hooksPath pointing there, and docs/privacy-check
+# as an untracked file listed in .git/info/exclude, so every branch is covered.
+# See that folder's README.md.
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
 

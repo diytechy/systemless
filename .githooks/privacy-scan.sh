@@ -43,7 +43,7 @@ refuse() {
 PY=$(find_python) || refuse "Python 3.8 or later is not on PATH."
 SCANNER=$(find_scanner) || refuse "no HomeHub checkout beside this one (or at \$HOMEHUB_ROOT) with scripts/privacy/check_privacy.py."
 [ -f "$REPO_ROOT/docs/privacy-check" ] || refuse "docs/privacy-check is missing, so the privacy layer would be off."
-switch=$(grep -v '^[[:space:]]*#' "$REPO_ROOT/docs/privacy-check" | grep -v '^[[:space:]]*$' | head -n 1 | tr -d '[:space:]' || true)
+switch=$(grep -v '^[[:space:]]*#' "$REPO_ROOT/docs/privacy-check" | grep -v '^[[:space:]]*$' | head -n 1 | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
 [ "$switch" = "true" ] || refuse "docs/privacy-check must say true (it says '${switch:-nothing}'), or the privacy layer is off."
 
 scan() {

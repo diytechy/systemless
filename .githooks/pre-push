@@ -14,7 +14,8 @@ remote="$1"
 ZERO=0000000000000000000000000000000000000000
 status=0
 note=$(mktemp)
-trap 'rm -f "$note"' EXIT
+raw=$(mktemp)
+trap 'rm -f "$note" "$raw"' EXIT
 
 check() {  # check <commit> <scanner args...>
   commit="$1"; shift
@@ -30,11 +31,19 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
   outgoing=$(git rev-list "$local_sha" --not --remotes="$remote") \
     || refuse "cannot list the commits outgoing to $remote."
   for commit in $outgoing; do
-    git log -1 --format='Author: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' "$commit" > "$note" \
+    # Indented one space: --message skips lines that begin with '#', and a
+    # published message keeps such lines when it was committed verbatim.
+    git log -1 --format='Author: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' "$commit" > "$raw" \
       || refuse "cannot read commit $commit."
+    sed 's/^/ /' "$raw" > "$note" || refuse "cannot indent commit $commit."
     check "$commit" --message "$note"
     if [ "$(git rev-list --parents -n 1 "$commit" | wc -w)" -gt 2 ]; then
       git show --cc --format= "$commit" > "$note" || refuse "cannot read merge $commit."
+      check "$commit" --message "$note"
+      # The combined diff shows a binary file as one line; decode the ones the
+      # merge changed (a UTF-16 export, say) and scan them too.
+      "$PY" "$REPO_ROOT/.githooks/merge-blobs.py" "$SCANNER" "$commit" > "$note" \
+        || refuse "cannot read the binary files merge $commit changed."
       check "$commit" --message "$note"
     else
       check "$commit" --range "$commit^!"

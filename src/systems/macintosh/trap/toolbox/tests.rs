@@ -13459,29 +13459,29 @@ fn standard_put_click_places_the_insertion_point_and_drag_selects() {
     assert!(disp.is_standard_file_put_tracking());
 }
 
-// Characterization of HomeHub WI-233 (Blobbo's Save once stored the game as
-// "s"; see docs/iterations/2026-11-11-ottertube-link/plan.md). This pins the
-// current behaviour, it does not endorse it:
+// HomeHub WI-233 (Blobbo's Save once stored the game as "s"; see
+// docs/iterations/2026-11-11-ottertube-link/plan.md). The chain that caused
+// it, and what the Owner's ruling of 2026-12-07 (option b) changed:
 //
 // 1. Drop (the S key) is held to KeyThresh, so an auto-key for it is posted
 //    to the queue at the tick advance, with no Command bit (Command is up).
 // 2. Before the guest polls again, S goes up and Command-S goes down (the
 //    page releases Drop and its Save script presses Command-S in the same
 //    gap between frames).
-// 3. GetNextEvent selects the later key-down ahead of the earlier auto-key
-//    (Macintosh Toolbox Essentials, 1992, pp. 2-18--2-19: key-downs in FIFO
-//    order, then auto-keys), so the application opens Save first...
-// 4. ...and the auto-key, which survives its key's release by design
-//    (`autokey_is_posted_when_ticks_advance_before_the_next_poll`), is the
-//    next event the Save dialog reads: a plain "s" over the selected default
-//    name.
+// 3. GetNextEvent selects a key-down ahead of an auto-key (Macintosh Toolbox
+//    Essentials, 1992, pp. 2-18--2-19: key-downs in FIFO order, then
+//    auto-keys), so the application opens Save first.
+// 4. Before the ruling, the auto-key then remained queued (auto-keys
+//    survive their key's release by design,
+//    `autokey_is_posted_when_ticks_advance_before_the_next_poll`) and was
+//    the next event the Save dialog read: a plain "s" over "Untitled".
+//    Now the Command-S key-down drops the queued auto-key
+//    (`drop_queued_auto_keys`), so the dialog keeps its default name.
 //
-// Whether a real Mac can leave an auto-key queued behind a later key-down is
-// not settled here. If the Event Manager's auto-key model changes, flip the
-// final assertion and revisit Blobbo's save-name guard in
-// src/ottertube-games.json.
+// Blobbo's save-name guard in src/ottertube-games.json is still in place;
+// removing it waits for a check in the real game.
 #[test]
-fn standard_put_reads_an_auto_key_that_a_later_command_key_overtook() {
+fn standard_put_keeps_its_name_when_command_s_follows_a_stale_auto_key() {
     const S_KEY: u8 = 0x01;
     const COMMAND_KEY: u8 = 0x37;
     const CMD_MODIFIER: u16 = 0x0100;
@@ -13514,14 +13514,18 @@ fn standard_put_reads_an_auto_key_that_a_later_command_key_overtook() {
         .iter()
         .map(|event| (event.what, event.modifiers & CMD_MODIFIER))
         .collect();
-    assert_eq!(queued, [(5, 0), (3, CMD_MODIFIER)], "stale auto-key ahead");
+    assert_eq!(
+        queued,
+        [(3, CMD_MODIFIER)],
+        "Command-S dropped the stale auto-key"
+    );
 
-    // The game's GetNextEvent takes Command-S first, and opens Save.
+    // The game's GetNextEvent takes Command-S, and opens Save.
     let (what, message, _, _, _, modifiers, delivered) =
         disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0xFFFF);
     assert!(delivered);
     assert_eq!((what, message & 0xFF), (3, u32::from(b's')));
-    assert_ne!(modifiers & CMD_MODIFIER, 0, "Command-S overtook the auto-key");
+    assert_ne!(modifiers & CMD_MODIFIER, 0, "Command-S is delivered");
     disp.push_key_up(S_KEY, b's');
     disp.push_key_up(COMMAND_KEY, 0);
 
@@ -13538,8 +13542,8 @@ fn standard_put_reads_an_auto_key_that_a_later_command_key_overtook() {
         .unwrap();
     assert_eq!(
         disp.standard_file_put_tracking.as_ref().unwrap().name,
-        "s",
-        "the stale auto-key replaced the selected default name"
+        "Untitled",
+        "no stale auto-key reaches the dialog, so its default name stays"
     );
 }
 

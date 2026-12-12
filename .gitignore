@@ -24,6 +24,8 @@ __pycache__/
 
 # Experiment notes stay local.
 /docs/*
+# Except the privacy hooks' switch, which must travel with every clone.
+!/docs/privacy-check
 
 # Native window qualification artifacts.
 /native-window-results/

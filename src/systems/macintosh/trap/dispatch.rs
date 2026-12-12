@@ -6024,6 +6024,9 @@ impl TrapDispatcher {
         if Self::key_is_modifier(key_code) {
             return;
         }
+        // A new key press supersedes any auto-key still queued for an
+        // earlier key (HomeHub WI-233; see `drop_queued_auto_keys`).
+        self.drop_queued_auto_keys();
         let message = ((key_code as u32) << 8) | (char_code as u32);
         let tick = self.current_tick();
         let (mouse_v, mouse_h) = self.input_state.mouse_position();

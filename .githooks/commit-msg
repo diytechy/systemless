@@ -1,0 +1,9 @@
+#!/bin/sh
+# commit-msg: refuse a commit whose message carries private or secret
+# information. pre-commit runs before the message exists. See privacy-scan.sh.
+set -e
+HOOK_NAME=commit-msg
+HOOK_DIR=$(dirname "$0")  # this folder, wherever core.hooksPath points
+. "$HOOK_DIR/privacy-scan.sh"
+
+scan --message "$1"

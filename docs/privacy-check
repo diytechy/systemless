@@ -1,0 +1,3 @@
+# Privacy gate switch, read by HomeHub's scripts/privacy/check_privacy.py from
+# this repository's .githooks. This repository is public: keep it true.
+true

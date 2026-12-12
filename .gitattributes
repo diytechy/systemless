@@ -1,0 +1,2 @@
+# The privacy hooks are POSIX shell scripts; a CRLF line ending breaks them.
+.githooks/* text eol=lf

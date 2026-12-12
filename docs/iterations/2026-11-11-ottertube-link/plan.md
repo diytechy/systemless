@@ -337,3 +337,12 @@ guard handles this mechanism: the first dialog uses up the stale auto-key, and t
 retried dialog opens clean. The same gap could put any printable held key into a Save
 name, in any game whose Save comes from a script while a key may be held. If the
 emulator's auto-key model changes, flip the characterization test and review the guard.
+
+Fix, 2026-12-12 (Owner ruling 2026-12-07, option b): a new non-modifier key-down now
+drops every auto-key still in the queue (`drop_queued_auto_keys` in
+`src/systems/macintosh/trap/event.rs`, called where key-downs are posted). Auto-keys
+still survive a plain key release, a modifier press and a repeated host key-down for a
+key already held. The characterization test is flipped
+(`standard_put_keeps_its_name_when_command_s_follows_a_stale_auto_key`: the dialog keeps
+"Untitled"). The guard stays until the Owner checks Blobbo in the real game and decides
+whether to remove it.

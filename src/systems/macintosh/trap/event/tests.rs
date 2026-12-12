@@ -220,6 +220,93 @@ fn autokey_is_posted_when_ticks_advance_before_the_next_poll() {
     assert_eq!(message, 0x0000_0061);
 }
 
+/// Queue an auto-key for `a`, the way a held key does when the tick reaches
+/// KeyThresh before the application polls again, and release `a`.
+fn queue_stale_auto_key_for_a(
+    disp: &mut TrapDispatcher,
+    cpu: &mut impl CpuOps,
+    bus: &mut MacMemoryBus,
+) {
+    disp.push_key_down(0x00, b'a');
+    let (_, _, _, _, _, _, has_event) = disp.dequeue_toolbox_event(cpu, bus, 0x0008);
+    assert!(has_event, "initial keyDown should be delivered");
+    let next_tick = disp
+        .current_tick()
+        .wrapping_add(TrapDispatcher::AUTO_KEY_THRESHOLD_TICKS);
+    disp.set_tick_count_for_test(bus, next_tick);
+    disp.post_auto_key_if_due(
+        bus.read_word(addr::SYS_EVT_MASK),
+        bus.read_word(addr::KEY_REP_THRESH),
+    );
+    disp.push_key_up(0x00, b'a');
+    assert_eq!(disp.event_queue.len(), 1, "the auto-key is queued");
+}
+
+// HomeHub WI-233, Owner ruling 2026-12-07 (option b): a later key press
+// supersedes an auto-key still queued for an earlier key, so the auto-key can
+// no longer be read after the new key-down overtakes it.
+#[test]
+fn new_keydown_drops_an_autokey_still_queued_for_an_earlier_key() {
+    let (mut disp, mut cpu, mut bus) = setup();
+    disp.set_sent_open_app_event_for_test(true);
+    queue_stale_auto_key_for_a(&mut disp, &mut cpu, &mut bus);
+
+    disp.push_key_down(0x0B, b'b');
+    let queued: Vec<_> = disp
+        .event_queue
+        .iter()
+        .map(|event| (event.what, event.message))
+        .collect();
+    assert_eq!(queued, [(3, 0x0000_0B62)], "only the new keyDown remains");
+
+    let (what, message, _, _, _, _, has_event) =
+        disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0xFFFF);
+    assert!(has_event);
+    assert_eq!((what, message), (3, 0x0000_0B62));
+    let (_, _, _, _, _, _, has_event) = disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0020);
+    assert!(!has_event, "the stale auto-key for a is gone");
+}
+
+#[test]
+fn modifier_press_keeps_a_queued_autokey() {
+    // A modifier posts no keyDown of its own (it only changes the
+    // modifiers of later events), so it does not supersede the auto-key.
+    let (mut disp, mut cpu, mut bus) = setup();
+    disp.set_sent_open_app_event_for_test(true);
+    queue_stale_auto_key_for_a(&mut disp, &mut cpu, &mut bus);
+
+    disp.push_key_down(0x37, 0); // Command
+    let (what, message, _, _, _, _, has_event) =
+        disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0020);
+    assert!(has_event, "a modifier press must not drop the auto-key");
+    assert_eq!((what, message), (5, 0x0000_0061));
+}
+
+#[test]
+fn repeated_host_keydown_keeps_the_held_keys_queued_autokey() {
+    // A host repeat for a key that is still down is not a new press.
+    let (mut disp, mut cpu, mut bus) = setup();
+    disp.set_sent_open_app_event_for_test(true);
+
+    disp.push_key_down(0x00, b'a');
+    let (_, _, _, _, _, _, has_event) = disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0008);
+    assert!(has_event);
+    let next_tick = disp
+        .current_tick()
+        .wrapping_add(TrapDispatcher::AUTO_KEY_THRESHOLD_TICKS);
+    disp.set_tick_count_for_test(&mut bus, next_tick);
+    disp.post_auto_key_if_due(
+        bus.read_word(addr::SYS_EVT_MASK),
+        bus.read_word(addr::KEY_REP_THRESH),
+    );
+    disp.push_key_down(0x00, b'a'); // host repeat while still held
+
+    let (what, message, _, _, _, _, has_event) =
+        disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0020);
+    assert!(has_event, "the held key's auto-key must stay queued");
+    assert_eq!((what, message), (5, 0x0000_0061));
+}
+
 #[test]
 fn default_system_event_mask_suppresses_keyup_but_clears_keymap() {
     let (mut disp, mut cpu, mut bus) = setup();

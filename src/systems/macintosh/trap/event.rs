@@ -451,6 +451,19 @@ impl super::TrapDispatcher {
         });
     }
 
+    /// Drop every auto-key still waiting in the queue, because a new key
+    /// press has arrived. Without this, an auto-key posted for an earlier
+    /// key can outlive that key's release and be read after the new key-down
+    /// overtakes it (GetNextEvent ranks key-downs above auto-keys), so a
+    /// dialog the new key opens reads the stale character as typing: HomeHub
+    /// WI-233, Blobbo's Save named "s" (Owner ruling 2026-12-07, option b).
+    /// Auto-keys still survive a plain key release; only a later key press
+    /// supersedes them. Modifier presses and duplicate host key-downs for a
+    /// key already held never reach this (see `push_key_down_with_threshold`).
+    pub(super) fn drop_queued_auto_keys(&mut self) {
+        self.event_queue.retain(|event| event.what != Self::AUTO_KEY_EVENT);
+    }
+
     fn enqueue_auto_key_if_due(&mut self, system_event_mask: u16, event_mask: u16, rate_ticks: u16) {
         if Self::event_matches_mask(event_mask, Self::AUTO_KEY_EVENT) {
             self.post_auto_key_if_due(system_event_mask, rate_ticks);

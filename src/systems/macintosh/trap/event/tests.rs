@@ -268,6 +268,32 @@ fn new_keydown_drops_an_autokey_still_queued_for_an_earlier_key() {
 }
 
 #[test]
+fn new_keydown_keeps_an_autokey_the_guest_posted_itself() {
+    // Only the key repeat's own auto-keys are superseded: an autoKey event
+    // the guest posts with PostEvent is the guest's, and stays queued.
+    let (mut disp, mut cpu, mut bus) = setup();
+    disp.set_sent_open_app_event_for_test(true);
+    queue_stale_auto_key_for_a(&mut disp, &mut cpu, &mut bus);
+    cpu.write_reg(Register::A0, 5);
+    cpu.write_reg(Register::D0, 0x0000_067A);
+    let result = disp.dispatch_event(false, 0x2F, &mut cpu, &mut bus);
+    assert!(result.unwrap().is_ok());
+    assert_eq!(cpu.read_reg(Register::D0), 0, "PostEvent queued the guest's autoKey");
+
+    disp.push_key_down(0x0B, b'b');
+    let queued: Vec<_> = disp
+        .event_queue
+        .iter()
+        .map(|event| (event.what, event.message))
+        .collect();
+    assert_eq!(
+        queued,
+        [(5, 0x0000_067A), (3, 0x0000_0B62)],
+        "the stale auto-key for a is dropped; the guest's own autoKey and the new keyDown remain"
+    );
+}
+
+#[test]
 fn modifier_press_keeps_a_queued_autokey() {
     // A modifier posts no keyDown of its own (it only changes the
     // modifiers of later events), so it does not supersede the auto-key.

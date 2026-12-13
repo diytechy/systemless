@@ -1245,11 +1245,19 @@ mod tests {
             resource_fork: b"from the second instance".to_vec(),
             ..file.clone()
         };
+        let (starting, started) = std::sync::mpsc::channel();
         let second = std::thread::spawn({
             let (root, newer) = (root.clone(), newer.clone());
-            move || DesktopSaveStore::at_root(root, HashMap::new()).persist_save_file(&newer)
+            move || {
+                let store = DesktopSaveStore::at_root(root, HashMap::new());
+                starting.send(()).unwrap();
+                store.persist_save_file(&newer)
+            }
         });
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        // The second writer is calling persist_save_file; without the lock it
+        // would be done in milliseconds.
+        started.recv().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1000));
         assert!(!second.is_finished(), "the second instance waits for the first");
         assert_eq!(load_saved_files_from_root(&root).unwrap(), vec![file]);
         drop(held);

@@ -81,11 +81,16 @@ class ExportSpectreCatalogTest(unittest.TestCase):
         for number in (4, 6, 8, 16):
             with self.assertRaisesRegex(ValueError, "reserved"):
                 exporter.checked_button(number)
-        blobbo = documents["game-config/blobbo.json"]
-        self.assertEqual(
-            documents["profiles/systemless-blobbo.json"]["sections"][0]["rows"],
-            exporter.overlay_rows(blobbo["controls"]),
-        )
+        # Blobbo's pad in src/ottertube-games.json, its R3 kiosk exit left out.
+        self.assertEqual(documents["profiles/systemless-blobbo.json"]["sections"][0]["rows"], [
+            {"input": "Left stick / D-pad", "action": "Move one cell"},
+            {"input": "Cross", "action": "Wait a turn"},
+            {"input": "Circle", "action": "Drop carried item"},
+            {"input": "Triangle", "action": "Restart level"},
+            {"input": "R1", "action": "Load"},
+            {"input": "R2", "action": "Save"},
+            {"input": "Options", "action": "Restart level"},
+        ])
 
     def test_legacy_matches_do_not_select_a_game_by_process_alone(self):
         documents = self.render(legacy_title_match=True)

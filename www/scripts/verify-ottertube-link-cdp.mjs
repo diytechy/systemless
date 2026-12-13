@@ -524,7 +524,8 @@ try {
   // ---------- Exit when the machine's scan fails: that is not a finished scan (WI-411) ----------
   await part("exit scan error", async () => {
     const who = SUBJECT.f;
-    await first.play(who, { gameQuery: "?systemless-test-scan=paused-error" });
+    // keep=1: the host notes the exit but leaves the page up, so its marker can still be read.
+    await first.play(who, { query: "&keep=1", gameQuery: "?systemless-test-scan=paused-error" });
     await first.click(EASY);
     await sleep(1000);
     await first.click(PLAY);
@@ -594,9 +595,12 @@ try {
     const conflict = await waitFor("the conflict", () => first.game(`document.querySelector(".app--ottertube")?.dataset.saveConflict === "on"`), 30_000).catch(() => false);
     await sleep(4000);
     const checkpoints = (await first.events()).filter((event) => event.type === "checkpoint");
-    report["host stale"] = { conflict, checkpoints: checkpoints.map((event) => event.reason ?? "kept"), held: await first.held(who) };
+    report["host stale"] = { conflict, checkpoints: checkpoints.map((event) => event.reason ?? "kept"), held: await first.held(who),
+      stored: await first.storedCounter(scopeOf(who)) };
     check("host stale: the page stops at OtterTube's `stale` and sends nothing after it",
       conflict && same(report["host stale"].checkpoints, ["stale"]) && report["host stale"].held === null, report["host stale"]);
+    check("host stale: the local copy is let go, so a reload takes OtterTube's save, not this one",
+      report["host stale"].stored === null, report["host stale"]);
     check("host stale: the child is asked to reload", !!(await first.game(`document.querySelector("[data-kiosk-reload]")`).catch(() => null)));
   });
 

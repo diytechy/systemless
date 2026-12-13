@@ -295,6 +295,9 @@ pub const LEAVE_WAIT_MS: f64 = 3000.0;
 pub const LOCAL_WRITE_ATTEMPTS: u32 = 3;
 /// The pause before a failed local write is tried again.
 pub const LOCAL_WRITE_RETRY_MS: f64 = 200.0;
+/// How long Reload, after a save in another window, waits for this page's
+/// local write and the letting go of its copy before it reloads anyway.
+pub const RELOAD_WAIT_MS: f64 = 1000.0;
 
 /// Whether a local write that has now failed `failures` times is tried again:
 /// not once it has had its tries, nor when a newer change is already waiting
@@ -479,6 +482,8 @@ mod link {
         static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
         static NEXT_WRITE: RefCell<Option<LocalWrite>> = const { RefCell::new(None) };
         static WRITING: Cell<bool> = const { Cell::new(false) };
+        /// Local copies being let go (`release_local`).
+        static RELEASING: Cell<u32> = const { Cell::new(0) };
         static SCANNER: RefCell<Option<SaveScanner>> = const { RefCell::new(None) };
         static LEAVING: Cell<Option<RwSignal<bool>>> = const { Cell::new(None) };
         static CONFLICT: Cell<Option<RwSignal<bool>>> = const { Cell::new(None) };
@@ -932,13 +937,32 @@ mod link {
             while let Some((scope, files, counter)) =
                 NEXT_WRITE.with(|next| next.borrow_mut().take())
             {
-                let expected = SESSION.with(|session| {
+                let (stopped, expected) = SESSION.with(|session| {
                     session
                         .borrow()
                         .as_ref()
-                        .and_then(|session| session.committed)
+                        .map_or((false, None), |session| (session.frozen, session.committed))
                 });
+                if stopped {
+                    // A conflict came while this write waited: nothing more is kept here.
+                    NEXT_WRITE.with(|next| next.borrow_mut().take());
+                    break;
+                }
                 let result = save_store::write_scope(&scope, &files, counter, expected).await;
+                let lost_meanwhile = SESSION.with(|session| {
+                    session
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|session| session.conflict)
+                });
+                if result.is_ok() && lost_meanwhile {
+                    // OtterTube answered `stale` while this write was in flight, so the
+                    // copy it just committed lost too: let it go as the `stale` answer
+                    // does, or a reload would send it over the newer save.
+                    release_local(scope, counter).await;
+                    NEXT_WRITE.with(|next| next.borrow_mut().take());
+                    break;
+                }
                 if result == Err(save_store::ScopeWriteError::Stale) {
                     // Another window saved since: nothing more is written or sent here.
                     NEXT_WRITE.with(|next| next.borrow_mut().take());
@@ -1046,12 +1070,7 @@ mod link {
                         if let (Some(scope), Some(counter)) =
                             (session.scope.clone(), session.committed)
                         {
-                            spawn_local(async move {
-                                if let Err(error) = save_store::release_scope(&scope, counter).await
-                                {
-                                    warn(&format!("the local copy could not be let go ({error})"));
-                                }
-                            });
+                            spawn_local(release_local(scope, counter));
                         }
                         enter_conflict(session);
                         None
@@ -1073,6 +1092,34 @@ mod link {
                 }
             }
         });
+    }
+
+    /// Let go of this page's local counter (`save_store::release_scope`). It is
+    /// counted from the call, before the returned future first runs, so Reload
+    /// waits for it (`reload_when_released`).
+    fn release_local(scope: String, counter: u64) -> impl Future<Output = ()> {
+        RELEASING.with(|releasing| releasing.set(releasing.get() + 1));
+        async move {
+            if let Err(error) = save_store::release_scope(&scope, counter).await {
+                warn(&format!("the local copy could not be let go ({error})"));
+            }
+            RELEASING.with(|releasing| releasing.set(releasing.get() - 1));
+        }
+    }
+
+    /// The Reload button: reload once no local write is in flight and every
+    /// local copy this page lets go is gone, so the reload reads OtterTube's
+    /// save rather than this page's copy; after `RELOAD_WAIT_MS` at most.
+    async fn reload_when_released() {
+        let deadline = js_sys::Date::now() + RELOAD_WAIT_MS;
+        while (RELEASING.with(Cell::get) > 0 || WRITING.with(Cell::get))
+            && js_sys::Date::now() < deadline
+        {
+            wait_ms(15.0).await;
+        }
+        if let Some(window) = web_sys::window() {
+            let _ = window.location().reload();
+        }
     }
 
     /// The newest text, if OtterTube takes saves, it is committed locally and
@@ -1323,11 +1370,7 @@ mod link {
                             <h2>"Saved in another window"</h2>
                             <p>"This game was saved in another window. Reload to keep playing from there."</p>
                             <button type="button" class="kiosk-button kiosk-button--close" data-kiosk-reload="true"
-                                on:click=move |_| {
-                                    if let Some(window) = web_sys::window() {
-                                        let _ = window.location().reload();
-                                    }
-                                }>"Reload"</button>
+                                on:click=move |_| spawn_local(reload_when_released())>"Reload"</button>
                         </div>
                     </div>
                 </Show>

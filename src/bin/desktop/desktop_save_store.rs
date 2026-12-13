@@ -561,7 +561,12 @@ fn remove_save_dir(dir: &Path) -> io::Result<()> {
     if !dir.is_dir() {
         return Ok(());
     }
-    let _lock = lock_save_dir(dir, LockMode::Exclusive)?;
+    let _lock = match lock_save_dir(dir, LockMode::Exclusive) {
+        Ok(lock) => lock,
+        // The directory went between the check and the lock: nothing is left to delete.
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => return Err(err),
+    };
     let names = [
         staged(METADATA_FILE),
         METADATA_FILE.into(),

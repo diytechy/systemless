@@ -2868,18 +2868,22 @@ async fn boot_catalogue_worker(
             return;
         }
         if let Some(request) = js_number_property(&data, "requestId") {
-            pending_saves_for_message
+            let waited_on = pending_saves_for_message
                 .borrow_mut()
                 .remove(&(request as u32));
+            // Only the scan at Exit asks, and only while it still waits: a
+            // request nobody waits on (it timed out) is not kept.
+            #[cfg(feature = "ottertube")]
+            if waited_on
+                && js_string_property(&data, "type").as_deref() == Some("error")
+                && js_string_property(&data, "operation").as_deref() == Some("scanSaves")
+            {
+                failed_saves_for_message.borrow_mut().insert(request as u32);
+            }
+            #[cfg(not(feature = "ottertube"))]
+            let _ = waited_on;
         }
         if js_string_property(&data, "type").as_deref() == Some("error") {
-            // Only the scan at Exit asks; a request nobody waits on is not kept.
-            #[cfg(feature = "ottertube")]
-            if let Some(request) = js_number_property(&data, "requestId") {
-                if js_string_property(&data, "operation").as_deref() == Some("scanSaves") {
-                    failed_saves_for_message.borrow_mut().insert(request as u32);
-                }
-            }
             let message = js_string_property(&data, "message")
                 .unwrap_or_else(|| "Unknown worker error".into());
             let _ = status.try_set(format!("Runtime worker: {message}"));

@@ -1,3 +1,11 @@
+# Hand-check hold lifted (2026-12-13, supersedes the hold below)
+
+On 2026-12-13 the repository owner named a surrogate approver: "I'd like you to work as the adjudicator, accepting items in my stead as the surrogate approver. ... Only open items that relate to a critical user experience or would result in substantial redesign should wait for me." Under that ruling, surrogate-claude lifts the advised human check of ClockWerx levels 92-100 before installing (HomeHub WI-231): the check is a gameplay look, not a safety or data path; every one of 92-100 has a checked route replayed to the goal in the browser; and the install keeps `dist-v2` recoverable. Recorded: surrogate-claude 2026-12-13.
+
+**Next, on the dev PC (not done here):** back up `D:/SystemlessBuild/private-library-20261107/dist-v2/clockwerx-html5`, install the QA100 bundle `D:/SystemlessBuild/diagnostics/2026-11-13-clockwerx-completion/qa100/dist/clockwerx-html5` over it as the 2026-11-13 review describes, keeping the stable ID and save key, then open the normal local URL and check that levels 92-100 load. Visible play of 92-100 stays worth doing afterwards; it is no longer a gate. Nothing was installed, built or pushed from here except this note.
+
+---
+
 # Current coordinator action (2026-11-13, supersedes everything below)
 
 All 100 scenes are in the isolated QA100 bundle `D:/SystemlessBuild/diagnostics/2026-11-13-clockwerx-completion/qa100/dist/clockwerx-html5`. Levels 97-100 (March, Slaughter, Crossfire, Break In) are ported, each with a death-free checked route replayed to the goal in Node and headless Edge; 92-96 routes also replay to the goal in the browser. A human check of 92-100 is advised before installing over `dist-v2` (91 scenes, unchanged). The black-hand preference no longer breaks levels 89-96. Touch controls were added. The March detached route search below is no longer active; no process owns a slot. Read [the 2026-11-13 review](../2026-11-13-clockwerx-completion/review.md).

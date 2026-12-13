@@ -513,7 +513,13 @@ fn write_save_dir(dir: &Path, data_fork: &[u8], resource_fork: &[u8], metadata: 
 /// How a save's lock is held: shared by readers, exclusive for a writer or a delete.
 #[derive(Clone, Copy, PartialEq)]
 enum LockMode {
+    /// A reader of this instance's own store. A save written before locks
+    /// has no lock file yet: the reader makes it, so a writer that comes
+    /// after waits for the read.
     Shared,
+    /// A reader of a store being imported, which a read must never alter:
+    /// without a lock file it reads unlocked (`Ok(None)`).
+    SharedIfPresent,
     Exclusive,
 }
 
@@ -528,25 +534,24 @@ enum LockMode {
 /// on a removed file would hold a lock that a third one, opening a new file of
 /// the same name, would not see.
 ///
-/// Only a writer or a delete creates the file. A reader opens it if it is
-/// there and reads without it if not (a save written before locks, or a store
-/// being imported, which a read must never alter): `Ok(None)`.
+/// A reader of an import source (`LockMode::SharedIfPresent`) never creates
+/// the file: it opens it if it is there and reads without it if not, `Ok(None)`.
 fn lock_save_dir(dir: &Path, mode: LockMode) -> io::Result<Option<fs::File>> {
     let path = dir.join(WRITE_LOCK_FILE);
     let lock = match mode {
-        LockMode::Exclusive => fs::OpenOptions::new()
+        LockMode::Exclusive | LockMode::Shared => fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
             .open(&path)?,
-        LockMode::Shared => match fs::File::open(&path) {
+        LockMode::SharedIfPresent => match fs::File::open(&path) {
             Ok(lock) => lock,
             Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(err) => return Err(err),
         },
     };
     match mode {
-        LockMode::Shared => lock.lock_shared()?,
+        LockMode::Shared | LockMode::SharedIfPresent => lock.lock_shared()?,
         LockMode::Exclusive => lock.lock()?,
     }
     Ok(Some(lock))
@@ -621,8 +626,17 @@ fn reset_preferences_in_root(root: &Path) -> io::Result<usize> {
     let mut removed = 0;
     for system in matching_child_dirs(root, "system folder")? {
         for prefs in matching_child_dirs(&system, "preferences")? {
-            fs::remove_dir_all(&prefs)?;
-            removed += 1;
+            // Each save goes as a delete does, under its own lock, keeping its
+            // directory and lock file (`lock_save_dir`): another instance may
+            // hold or wait on that lock.
+            let mut saves = Vec::new();
+            collect_save_dirs(&prefs, &mut saves)?;
+            for dir in &saves {
+                remove_save_dir(dir)?;
+            }
+            if !saves.is_empty() {
+                removed += 1;
+            }
         }
     }
     Ok(removed)
@@ -698,13 +712,13 @@ fn read_manifest(root: &Path) -> io::Result<StoreManifest> {
     Ok(manifest)
 }
 
-fn strict_snapshots(store_dir: &Path) -> io::Result<Vec<VfsFileSnapshot>> {
+fn strict_snapshots(store_dir: &Path, mode: LockMode) -> io::Result<Vec<VfsFileSnapshot>> {
     let mut dirs = Vec::new();
     collect_save_dirs(store_dir, &mut dirs)?;
     dirs.sort();
     let mut files = Vec::new();
     for dir in &dirs {
-        files.extend(read_save_dir(dir, is_user_save_path)?);
+        files.extend(read_save_dir(dir, mode, is_user_save_path)?);
     }
     Ok(files)
 }
@@ -804,10 +818,11 @@ fn prepare_store(game_path: &Path, data_dir: &Path, import: Option<&Path>) -> io
                 "cannot import a save store into itself",
             ));
         }
-        let incoming = strict_snapshots(&source)?;
+        // The source is only read: no lock file is made there.
+        let incoming = strict_snapshots(&source, LockMode::SharedIfPresent)?;
         let mut names = HashSet::new();
         if existed {
-            for file in strict_snapshots(&root)? {
+            for file in strict_snapshots(&root, LockMode::Shared)? {
                 names.insert(file.path.to_ascii_lowercase());
             }
         }
@@ -974,7 +989,7 @@ fn load_saved_files_matching(
     collect_save_dirs(store_dir, &mut save_dirs)?;
     let mut files = Vec::new();
     for dir in save_dirs {
-        match read_save_dir(&dir, &include) {
+        match read_save_dir(&dir, LockMode::Shared, &include) {
             Ok(file) => files.extend(file),
             Err(err) => eprintln!(
                 "[SYSTEMLESS] Skipping unreadable desktop save {}: {}",
@@ -1027,9 +1042,15 @@ fn collect_save_dirs(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
 /// `Ok(None)` when the save was deleted after its directory was listed.
 fn read_save_dir(
     dir: &Path,
+    mode: LockMode,
     include: impl FnOnce(&str) -> bool,
 ) -> io::Result<Option<VfsFileSnapshot>> {
-    let _lock = lock_save_dir(dir, LockMode::Shared)?;
+    let _lock = match lock_save_dir(dir, mode) {
+        Ok(lock) => lock,
+        // The directory itself went after it was listed: no save.
+        Err(err) if err.kind() == io::ErrorKind::NotFound && !dir.exists() => return Ok(None),
+        Err(err) => return Err(err),
+    };
     // A committed write not yet moved into place: its set is the current one.
     let metadata_path = [staged(METADATA_FILE), METADATA_FILE.into()]
         .into_iter()
@@ -1396,7 +1417,7 @@ mod tests {
                 let mut reader = DesktopSaveStore::at_root(saves.clone(), HashMap::new());
                 (
                     reader.load_saved_files(),
-                    strict_snapshots(&saves).unwrap(),
+                    strict_snapshots(&saves, LockMode::Shared).unwrap(),
                 )
             }
         });
@@ -1425,6 +1446,25 @@ mod tests {
         // The same save written again reuses the directory and its lock.
         store.persist_save_file(&file).unwrap();
         assert_eq!(load_saved_files_from_root(&saves).unwrap(), vec![file]);
+    }
+
+    #[test]
+    fn a_save_written_before_locks_gets_its_lock_from_the_first_read_so_a_writer_waits() {
+        let temp = tempfile::tempdir().unwrap();
+        let saves = temp.path().join("saves");
+        let file = snapshot("Game/Scores");
+        let store = DesktopSaveStore::at_root(saves.clone(), HashMap::new());
+        store.persist_save_file(&file).unwrap();
+        let dir = store.save_dir_for_vfs_path(&file.path);
+        // As a save from before locks: no lock file.
+        fs::remove_file(dir.join(WRITE_LOCK_FILE)).unwrap();
+        assert_eq!(load_saved_files_from_root(&saves).unwrap(), vec![file.clone()]);
+        assert!(dir.join(WRITE_LOCK_FILE).is_file(), "the read made the lock a later writer waits on");
+        waits_for_the_lock(&dir, LockMode::Shared, {
+            let (saves, file) = (saves.clone(), file.clone());
+            move || DesktopSaveStore::at_root(saves, HashMap::new()).persist_save_file(&file)
+        })
+        .unwrap();
     }
 
     #[test]
@@ -1594,6 +1634,8 @@ mod tests {
             .unwrap();
 
         assert_eq!(reset_preferences_in_root(&root).unwrap(), 1);
+        let prefs = store.save_dir_for_vfs_path("System Folder/Preferences/Deimos Prefs");
+        assert!(prefs.join(WRITE_LOCK_FILE).is_file(), "the reset keeps the save's lock file");
         let loaded = load_saved_files_from_root(&root).unwrap();
         assert_eq!(loaded, vec![snapshot("Pilots/Rick Hardslab")]);
         assert_eq!(reset_preferences_in_root(&root).unwrap(), 0);
@@ -1752,8 +1794,9 @@ mod tests {
             vec![snapshot("Game/Pilot")]
         );
         assert!(!source_dir.join(WRITE_LOCK_FILE).exists());
+        // Read as an import reads it: the source still holds its save, and no lock file.
         assert_eq!(
-            load_saved_files_from_root(&source).unwrap(),
+            strict_snapshots(&source, LockMode::SharedIfPresent).unwrap(),
             vec![snapshot("Game/Pilot")]
         );
         assert!(!source_dir.join(WRITE_LOCK_FILE).exists());

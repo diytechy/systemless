@@ -20,9 +20,17 @@ const RESOURCE_FORK_FILE: &str = "resource.fork";
 pub struct DesktopSaveStore {
     root: PathBuf,
     archive_vfs_stats: HashMap<String, VfsFileStat>,
+    extra_save_paths: HashSet<String>,
+    _session_lock: Option<fs::File>,
     last_vfs_fingerprints: HashMap<String, SaveFingerprint>,
     persisted_save_paths: HashSet<String>,
     save_scan_frame: u8,
+}
+
+#[derive(Default)]
+pub(super) struct SaveFlush {
+    pub files_written: usize,
+    pub failures: usize,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -78,6 +86,106 @@ struct StoredSaveMetadata {
     modified_date: u32,
 }
 
+/// One-shot diagnostic export. Unlike the desktop store, this never discovers,
+/// imports, migrates or updates a user's existing save directory.
+pub(super) struct PlaySaveExport {
+    baseline: HashMap<String, VfsFileSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct PlaySaveExportReport {
+    pub directory: &'static str,
+    pub changed_files: usize,
+    pub deleted_files: usize,
+}
+
+#[derive(Serialize)]
+struct PlaySaveExportFile {
+    path: String,
+    data_sha256: String,
+    resource_sha256: String,
+}
+
+#[derive(Serialize)]
+struct PlaySaveExportManifest {
+    schema: &'static str,
+    files: Vec<PlaySaveExportFile>,
+    deleted_files: Vec<String>,
+}
+
+impl PlaySaveExport {
+    pub fn new(runner: &mut FixtureRunner) -> Self {
+        Self {
+            baseline: Self::summaries(runner),
+        }
+    }
+
+    fn summaries(runner: &mut FixtureRunner) -> HashMap<String, VfsFileSummary> {
+        runner
+            .vfs_file_summaries_where(is_user_save_path)
+            .into_iter()
+            .map(|file| (file.path.clone(), file))
+            .collect()
+    }
+
+    pub fn write(
+        &self,
+        output: &Path,
+        runner: &mut FixtureRunner,
+    ) -> io::Result<PlaySaveExportReport> {
+        let root = output.join("save-files");
+        // An interrupted/previous export is evidence, never an overwrite target.
+        fs::create_dir(&root)?;
+        let files_root = root.join("files");
+        fs::create_dir(&files_root)?;
+        let store = DesktopSaveStore::at_root(files_root, HashMap::new());
+        let current = Self::summaries(runner);
+        let mut files = Vec::new();
+        for (path, summary) in &current {
+            // Include fork hashes and both dates: same-length writes can retain
+            // the original timestamp in a deterministic guest session.
+            if self.baseline.get(path) == Some(summary) {
+                continue;
+            }
+            let file = runner.vfs_file_snapshot(path).ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "VFS file disappeared during export",
+                )
+            })?;
+            store.persist_save_file(&file)?;
+            files.push(PlaySaveExportFile {
+                path: path.clone(),
+                data_sha256: format!("{:x}", Sha256::digest(&file.data_fork)),
+                resource_sha256: format!("{:x}", Sha256::digest(&file.resource_fork)),
+            });
+        }
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        let mut deleted_files: Vec<_> = self
+            .baseline
+            .keys()
+            .filter(|path| !current.contains_key(*path))
+            .cloned()
+            .collect();
+        deleted_files.sort();
+        let report = PlaySaveExportReport {
+            directory: "save-files",
+            changed_files: files.len(),
+            deleted_files: deleted_files.len(),
+        };
+        let manifest = PlaySaveExportManifest {
+            schema: "systemless-play-save-export-v1",
+            files,
+            deleted_files,
+        };
+        // Written last; missing/invalid manifest means the export is incomplete.
+        let bytes = serde_json::to_vec_pretty(&manifest)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
+        fs::write(root.join("manifest.json"), bytes)?;
+        Ok(report)
+    }
+}
+
 impl DesktopSaveStore {
     pub fn root_for_game_path(game_path: &Path) -> io::Result<PathBuf> {
         Ok(application_data_dir()?
@@ -87,6 +195,45 @@ impl DesktopSaveStore {
 
     pub fn for_loaded_archive(game_path: &Path, runner: &mut FixtureRunner) -> io::Result<Self> {
         Self::for_loaded_archive_in(game_path, &application_data_dir()?, runner)
+    }
+
+    pub(super) fn for_game_config(
+        game_path: &Path,
+        runner: &mut FixtureRunner,
+        root: Option<&Path>,
+        extra_save_paths: &[String],
+    ) -> io::Result<Self> {
+        let mut store = if let Some(root) = root {
+            fs::create_dir_all(root)?;
+            let root = fs::canonicalize(root)?;
+            let lock = Self::lock_explicit_root(&root)?;
+            let mut store = Self::at_root(root, vfs_stats(runner));
+            store._session_lock = Some(lock);
+            store
+        } else {
+            Self::for_loaded_archive(game_path, runner)?
+        };
+        store.extra_save_paths = extra_save_paths.iter()
+            .map(|path| path.trim_matches('/').to_ascii_lowercase()).collect();
+        Ok(store)
+    }
+
+    fn lock_explicit_root(root: &Path) -> io::Result<fs::File> {
+        let lock = fs::OpenOptions::new()
+            .create(true).truncate(false).write(true)
+            .open(root.join(".systemless-session.lock"))?;
+        lock.try_lock().map_err(|error| io::Error::other(format!(
+            "cannot lock save root {}: {error}", root.display()
+        )))?;
+        Ok(lock)
+    }
+
+    pub(super) fn reset_explicit_root(root: &Path) -> io::Result<usize> {
+        if !root.try_exists()? {
+            return Ok(0);
+        }
+        let _lock = Self::lock_explicit_root(root)?;
+        reset_preferences_in_root(root)
     }
 
     pub(super) fn for_loaded_archive_in(
@@ -104,6 +251,8 @@ impl DesktopSaveStore {
         Self {
             root,
             archive_vfs_stats,
+            extra_save_paths: HashSet::new(),
+            _session_lock: None,
             last_vfs_fingerprints: HashMap::new(),
             persisted_save_paths: HashSet::new(),
             save_scan_frame: 0,
@@ -127,7 +276,9 @@ impl DesktopSaveStore {
     }
 
     pub fn load_saved_files(&mut self) -> Vec<VfsFileSnapshot> {
-        let files = match load_saved_files_from_root(&self.root) {
+        let files = match load_saved_files_matching(&self.root, |path| {
+            is_save_path(path, &self.extra_save_paths)
+        }) {
             Ok(files) => files,
             Err(err) => {
                 eprintln!(
@@ -154,8 +305,11 @@ impl DesktopSaveStore {
         self.sync_save_files_now(runner);
     }
 
-    pub fn sync_save_files_now(&mut self, runner: &mut FixtureRunner) {
-        let stats = runner.vfs_file_stats_where(is_user_save_path);
+    pub fn sync_save_files_now(&mut self, runner: &mut FixtureRunner) -> SaveFlush {
+        let mut report = SaveFlush::default();
+        let stats = runner.vfs_file_stats_where(|path| {
+            is_save_path(path, &self.extra_save_paths)
+        });
         let mut next_fingerprints = HashMap::new();
         let mut next_persisted_paths = HashSet::new();
 
@@ -183,6 +337,7 @@ impl DesktopSaveStore {
             {
                 match self.persist_save_file(&snapshot) {
                     Ok(()) => {
+                        report.files_written += 1;
                         eprintln!(
                             "[SYSTEMLESS] Saved desktop file: {}",
                             self.save_dir_for_vfs_path(&snapshot.path).display()
@@ -190,6 +345,7 @@ impl DesktopSaveStore {
                         next_persisted_paths.insert(summary.path.clone());
                     }
                     Err(err) => {
+                        report.failures += 1;
                         eprintln!(
                             "[SYSTEMLESS] Could not persist desktop save {}: {}",
                             snapshot.path, err
@@ -212,6 +368,7 @@ impl DesktopSaveStore {
             .collect::<Vec<_>>();
         for path in stale_paths {
             if let Err(err) = self.delete_save_file(&path) {
+                report.failures += 1;
                 eprintln!(
                     "[SYSTEMLESS] Could not remove desktop save {}: {}",
                     path, err
@@ -223,6 +380,7 @@ impl DesktopSaveStore {
 
         self.persisted_save_paths = next_persisted_paths;
         self.last_vfs_fingerprints = next_fingerprints;
+        report
     }
 
     fn persist_save_file(&self, file: &VfsFileSnapshot) -> io::Result<()> {
@@ -392,7 +550,7 @@ fn strict_snapshots(root: &Path) -> io::Result<Vec<VfsFileSnapshot>> {
     let mut paths = Vec::new();
     collect_metadata_files(root, &mut paths)?;
     paths.sort();
-    paths.iter().map(|p| read_saved_file(p)).collect()
+    paths.iter().map(|p| read_saved_file(p, is_user_save_path)).collect()
 }
 
 /// A retained legacy backup must not silently transfer state to a later
@@ -630,7 +788,15 @@ fn save_fork_hash(bytes: &[u8]) -> u64 {
     hash
 }
 
+#[cfg(test)]
 fn load_saved_files_from_root(root: &Path) -> io::Result<Vec<VfsFileSnapshot>> {
+    load_saved_files_matching(root, is_user_save_path)
+}
+
+fn load_saved_files_matching(
+    root: &Path,
+    include: impl Fn(&str) -> bool,
+) -> io::Result<Vec<VfsFileSnapshot>> {
     if !root.exists() {
         return Ok(Vec::new());
     }
@@ -639,7 +805,7 @@ fn load_saved_files_from_root(root: &Path) -> io::Result<Vec<VfsFileSnapshot>> {
     collect_metadata_files(root, &mut metadata_files)?;
     let mut files = Vec::new();
     for metadata_path in metadata_files {
-        match read_saved_file(&metadata_path) {
+        match read_saved_file(&metadata_path, &include) {
             Ok(file) => files.push(file),
             Err(err) => eprintln!(
                 "[SYSTEMLESS] Skipping unreadable desktop save {}: {}",
@@ -670,7 +836,10 @@ fn collect_metadata_files(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> 
     Ok(())
 }
 
-fn read_saved_file(metadata_path: &Path) -> io::Result<VfsFileSnapshot> {
+fn read_saved_file(
+    metadata_path: &Path,
+    include: impl FnOnce(&str) -> bool,
+) -> io::Result<VfsFileSnapshot> {
     let metadata = fs::read(metadata_path)?;
     let metadata: StoredSaveMetadata = serde_json::from_slice(&metadata)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
@@ -680,7 +849,7 @@ fn read_saved_file(metadata_path: &Path) -> io::Result<VfsFileSnapshot> {
             format!("unsupported save metadata version {}", metadata.version),
         ));
     }
-    if !is_user_save_path(&metadata.path) {
+    if !include(&metadata.path) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "stored path is not a user save path",
@@ -729,6 +898,11 @@ fn legacy_root_for_game_path(game_path: &Path) -> PathBuf {
         .join(".systemless")
         .join("saves")
         .join(archive_stem)
+}
+
+fn is_save_path(path: &str, extra_paths: &HashSet<String>) -> bool {
+    is_user_save_path(path)
+        || (!extra_paths.is_empty() && extra_paths.contains(&path.trim_matches('/').to_ascii_lowercase()))
 }
 
 fn is_user_save_path(path: &str) -> bool {
@@ -855,6 +1029,8 @@ mod tests {
         let store = DesktopSaveStore {
             root: root.clone(),
             archive_vfs_stats: HashMap::new(),
+            extra_save_paths: HashSet::new(),
+            _session_lock: None,
             last_vfs_fingerprints: HashMap::new(),
             persisted_save_paths: HashSet::new(),
             save_scan_frame: 0,
@@ -865,6 +1041,76 @@ mod tests {
 
         let loaded = load_saved_files_from_root(&root).unwrap();
         assert_eq!(loaded, vec![original]);
+    }
+
+    #[test]
+    fn play_export_preserves_changed_forks_metadata_new_files_and_deletions() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut runner = FixtureRunner::new(8 * 1024 * 1024, FixtureRunnerConfig::default());
+        let unchanged = snapshot("Pilots/Unchanged");
+        let mut changed = snapshot("System Folder/Preferences/Test Prefs");
+        let mut metadata_only = snapshot("Pilots/Metadata");
+        let removed = snapshot("Pilots/Removed");
+        for file in [&unchanged, &changed, &metadata_only, &removed] {
+            runner.import_vfs_file(file);
+        }
+        let export = PlaySaveExport::new(&mut runner);
+        // Same sizes and dates must not hide writes to either fork.
+        changed.data_fork[0] = 9;
+        changed.resource_fork[0] = 8;
+        metadata_only.created_date += 1;
+        runner.import_vfs_file(&changed);
+        runner.import_vfs_file(&metadata_only);
+        let added = snapshot("Pilots/New");
+        runner.import_vfs_file(&added);
+        assert!(runner.remove_vfs_file(&removed.path));
+        let report = export.write(temp.path(), &mut runner).unwrap();
+        assert_eq!(report.changed_files, 3);
+        assert_eq!(report.deleted_files, 1);
+        let root = temp.path().join(report.directory);
+        let mut loaded = load_saved_files_from_root(&root.join("files")).unwrap();
+        loaded.sort_by(|a, b| a.path.cmp(&b.path));
+        let mut expected = vec![added, changed, metadata_only];
+        expected.sort_by(|a, b| a.path.cmp(&b.path));
+        assert_eq!(loaded, expected);
+        assert_eq!(runner.vfs_file_snapshot(&unchanged.path), Some(unchanged));
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(root.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(manifest["schema"], "systemless-play-save-export-v1");
+        assert_eq!(manifest["deleted_files"], serde_json::json!([removed.path]));
+        for file in &loaded {
+            let entry = manifest["files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|entry| entry["path"] == file.path)
+                .unwrap();
+            assert_eq!(
+                entry["data_sha256"],
+                format!("{:x}", Sha256::digest(&file.data_fork))
+            );
+            assert_eq!(
+                entry["resource_sha256"],
+                format!("{:x}", Sha256::digest(&file.resource_fork))
+            );
+        }
+    }
+
+    #[test]
+    fn play_export_refuses_to_replace_a_previous_export() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut runner = FixtureRunner::new(8 * 1024 * 1024, FixtureRunnerConfig::default());
+        let export = PlaySaveExport::new(&mut runner);
+        let report = export.write(temp.path(), &mut runner).unwrap();
+        let root = temp.path().join(report.directory);
+        let manifest = fs::read(root.join("manifest.json")).unwrap();
+        fs::write(root.join("sentinel"), b"retained").unwrap();
+        assert_eq!(
+            export.write(temp.path(), &mut runner).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(fs::read(root.join("sentinel")).unwrap(), b"retained");
+        assert_eq!(fs::read(root.join("manifest.json")).unwrap(), manifest);
     }
 
     #[test]
@@ -901,6 +1147,8 @@ mod tests {
         let store = DesktopSaveStore {
             root: root.clone(),
             archive_vfs_stats: HashMap::new(),
+            extra_save_paths: HashSet::new(),
+            _session_lock: None,
             last_vfs_fingerprints: HashMap::new(),
             persisted_save_paths: HashSet::new(),
             save_scan_frame: 0,

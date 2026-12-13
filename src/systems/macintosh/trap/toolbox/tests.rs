@@ -13459,6 +13459,94 @@ fn standard_put_click_places_the_insertion_point_and_drag_selects() {
     assert!(disp.is_standard_file_put_tracking());
 }
 
+// HomeHub WI-233 (Blobbo's Save once stored the game as "s"; see
+// docs/iterations/2026-11-11-ottertube-link/plan.md). The chain that caused
+// it, and what the Owner's ruling of 2026-12-07 (option b) changed:
+//
+// 1. Drop (the S key) is held to KeyThresh, so an auto-key for it is posted
+//    to the queue at the tick advance, with no Command bit (Command is up).
+// 2. Before the guest polls again, S goes up and Command-S goes down (the
+//    page releases Drop and its Save script presses Command-S in the same
+//    gap between frames).
+// 3. GetNextEvent selects a key-down ahead of an auto-key (Macintosh Toolbox
+//    Essentials, 1992, pp. 2-18--2-19: key-downs in FIFO order, then
+//    auto-keys), so the application opens Save first.
+// 4. Before the ruling, the auto-key then remained queued (auto-keys
+//    survive their key's release by design,
+//    `autokey_is_posted_when_ticks_advance_before_the_next_poll`) and was
+//    the next event the Save dialog read: a plain "s" over "Untitled".
+//    Now the Command-S key-down drops the queued auto-key
+//    (`drop_queued_auto_keys`), so the dialog keeps its default name.
+//
+// Blobbo's save-name guard in src/ottertube-games.json is still in place;
+// removing it waits for a check in the real game.
+#[test]
+fn standard_put_keeps_its_name_when_command_s_follows_a_stale_auto_key() {
+    const S_KEY: u8 = 0x01;
+    const COMMAND_KEY: u8 = 0x37;
+    const CMD_MODIFIER: u16 = 0x0100;
+    let (mut disp, mut cpu, mut bus) = setup();
+    let base = bus.alloc(64 * 342);
+    disp.set_screen_mode_for_test(base, 64, 512, 342, 1);
+    disp.yield_for_ui = true;
+    disp.set_sent_open_app_event_for_test(true);
+
+    // Drop: the key-down reaches the game; S stays down to the threshold.
+    disp.push_key_down(S_KEY, b's');
+    let (what, _, _, _, _, _, delivered) =
+        disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0xFFFF);
+    assert!(delivered && what == 3, "Drop's key-down is delivered");
+    let due = disp
+        .current_tick()
+        .wrapping_add(TrapDispatcher::AUTO_KEY_THRESHOLD_TICKS);
+    disp.set_tick_count_for_test(&mut bus, due);
+    disp.post_auto_key_if_due(
+        bus.read_word(addr::SYS_EVT_MASK),
+        bus.read_word(addr::KEY_REP_THRESH),
+    );
+
+    // Drop let go and Command-S pressed before the game polls again.
+    disp.push_key_up(S_KEY, b's');
+    disp.push_key_down(COMMAND_KEY, 0);
+    disp.push_key_down(S_KEY, b's');
+    let queued: Vec<_> = disp
+        .event_queue
+        .iter()
+        .map(|event| (event.what, event.modifiers & CMD_MODIFIER))
+        .collect();
+    assert_eq!(
+        queued,
+        [(3, CMD_MODIFIER)],
+        "Command-S dropped the stale auto-key"
+    );
+
+    // The game's GetNextEvent takes Command-S, and opens Save.
+    let (what, message, _, _, _, modifiers, delivered) =
+        disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0xFFFF);
+    assert!(delivered);
+    assert_eq!((what, message & 0xFF), (3, u32::from(b's')));
+    assert_ne!(modifiers & CMD_MODIFIER, 0, "Command-S is delivered");
+    disp.push_key_up(S_KEY, b's');
+    disp.push_key_up(COMMAND_KEY, 0);
+
+    let name_ptr = 0x320E00u32;
+    bus.write_pstring(name_ptr, b"Untitled");
+    bus.write_word(TEST_SP, 0x0005); // StandardPutFile selector
+    bus.write_long(TEST_SP + 2, 0x3201c0);
+    bus.write_long(TEST_SP + 6, name_ptr);
+    disp.dispatch_toolbox(true, 0x1EA, &mut cpu, &mut bus)
+        .unwrap()
+        .unwrap();
+    disp.dispatch_toolbox(true, 0x1EA, &mut cpu, &mut bus)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        disp.standard_file_put_tracking.as_ref().unwrap().name,
+        "Untitled",
+        "no stale auto-key reaches the dialog, so its default name stays"
+    );
+}
+
 // The insertion point of a name wider than the field isn't drawn past the
 // field's right edge, outside the dialog.
 #[test]

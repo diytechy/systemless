@@ -280,6 +280,72 @@ pub fn files_fingerprint(files: &[VfsFileSnapshot]) -> u64 {
     hash
 }
 
+/// What the page does with a report of the running machine's files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Report {
+    /// Nothing: the files already accounted for, or a report not to act on.
+    Ignore,
+    /// The files the machine loaded at boot, already stored under their
+    /// counter: sent again, because the local copy is newer than OtterTube's.
+    Resend,
+    /// A change: stored locally under a new counter, and sent.
+    Change,
+    /// The files already accounted for, whose local write failed: stored
+    /// again under the same counter. They were sent when they were a change.
+    Rewrite,
+}
+
+/// The file sets a session has accounted for, so each change is stored and
+/// sent once, and one whose local write failed is written when it is seen
+/// again (by the next scan, or the one Exit makes).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReportTracker {
+    /// The file set last accounted for. `None` until the booted machine reports its first.
+    pub baseline: Option<u64>,
+    /// The first report is sent again: the local copy was newer than OtterTube's.
+    pub resend_first: bool,
+    /// How many files the local copy held when the session began.
+    pub local_files: usize,
+    /// The local write of the baseline failed; it is not stored yet.
+    pub unstored: bool,
+}
+
+impl ReportTracker {
+    /// `counter` is the session's counter before this report.
+    pub fn report(&mut self, fingerprint: u64, empty: bool, counter: u64) -> Report {
+        let first = self.baseline.is_none();
+        if first && empty && self.resend_first && self.local_files > 0 {
+            // Not what a machine that loaded the local copy reports. An
+            // empty list here must never become the save that is sent.
+            return Report::Ignore;
+        }
+        if self.baseline == Some(fingerprint) {
+            return if std::mem::take(&mut self.unstored) {
+                Report::Rewrite
+            } else {
+                Report::Ignore
+            };
+        }
+        // A different set supersedes one whose write failed.
+        self.unstored = false;
+        self.baseline = Some(fingerprint);
+        if !first {
+            Report::Change
+        } else if std::mem::take(&mut self.resend_first) && counter != 0 {
+            Report::Resend
+        } else {
+            // What the machine loaded: already stored under its counter.
+            Report::Ignore
+        }
+    }
+
+    /// The local write of the newest change failed: the next report of the
+    /// same files writes them again instead of being taken for no change.
+    pub fn write_failed(&mut self) {
+        self.unstored = true;
+    }
+}
+
 /// The file the runtime reports (MacBinary plus its full guest path) as a
 /// snapshot. MacBinary keeps only the last name, so the path comes from beside it.
 pub fn snapshot_from_download(
@@ -346,9 +412,8 @@ mod link {
         /// save this build cannot read must never be overwritten by it.
         host_saves: bool,
         counter: u64,
-        /// The file set last accounted for. `None` until the booted machine reports its first.
-        baseline: Option<u64>,
-        resend_first: bool,
+        /// The file sets accounted for (stored and sent), and the one whose write failed.
+        reports: ReportTracker,
         /// The newest save text and its counter.
         latest: Option<(u64, String)>,
         acknowledged: u64,
@@ -356,8 +421,6 @@ mod link {
         stored: u64,
         retries: u32,
         retry_waiting: bool,
-        /// How many files the local copy held when the session began.
-        local_files: usize,
         /// The held save could not be used. Nothing is sent and nothing is
         /// written to the scope either, as for Guest: the next visit must find
         /// the same local copy beside the same held save, not a newer local
@@ -582,14 +645,12 @@ mod link {
             scope: None,
             host_saves: false,
             counter: 0,
-            baseline: None,
-            resend_first: false,
+            reports: ReportTracker::default(),
             latest: None,
             acknowledged: 0,
             stored: 0,
             retries: 0,
             retry_waiting: false,
-            local_files: 0,
             frozen: false,
         }
     }
@@ -628,7 +689,7 @@ mod link {
             }
         };
         let local = local_state.map(|(counter, _)| counter);
-        session.local_files = local_state.map_or(0, |(_, files)| files);
+        session.reports.local_files = local_state.map_or(0, |(_, files)| files);
         // A save is held but this build cannot use it: play on from the local
         // copy and send nothing, so what OtterTube holds stays as it is.
         let mut unusable = None;
@@ -682,8 +743,8 @@ mod link {
         }
         note(BLOCKED_KEY, &scope, unusable.as_deref());
         // A fresh start has no files; anything the game then writes is a change.
-        session.baseline = (resume == Resume::Fresh).then(|| files_fingerprint(&[]));
-        session.resend_first = resume == Resume::KeepLocal;
+        session.reports.baseline = (resume == Resume::Fresh).then(|| files_fingerprint(&[]));
+        session.reports.resend_first = resume == Resume::KeepLocal;
         session.scope = Some(scope);
         SESSION.with(|slot| *slot.borrow_mut() = Some(session));
         register_page_callbacks();
@@ -741,24 +802,20 @@ mod link {
                 })
                 .collect();
             let fingerprint = files_fingerprint(&snapshots);
-            let first = session.baseline.is_none();
-            if first && snapshots.is_empty() && session.resend_first && session.local_files > 0 {
-                // Not what a machine that loaded the local copy reports. An
-                // empty list here must never become the save that is sent.
-                return None;
-            }
-            if session.baseline == Some(fingerprint) {
-                return None;
-            }
-            session.baseline = Some(fingerprint);
-            if first {
-                // What the machine loaded: already stored under its counter.
-                if !std::mem::take(&mut session.resend_first) || session.counter == 0 {
+            match session
+                .reports
+                .report(fingerprint, snapshots.is_empty(), session.counter)
+            {
+                Report::Ignore => return None,
+                Report::Rewrite => {
+                    queue_local_write(scope, snapshots, session.counter);
                     return None;
                 }
-            } else {
-                session.counter = next_counter(session.counter, js_sys::Date::now() as u64);
-                queue_local_write(scope.clone(), snapshots.clone(), session.counter);
+                Report::Resend => {}
+                Report::Change => {
+                    session.counter = next_counter(session.counter, js_sys::Date::now() as u64);
+                    queue_local_write(scope.clone(), snapshots.clone(), session.counter);
+                }
             }
             session.retries = 0;
             let bundle = SaveBundle {
@@ -798,14 +855,21 @@ mod link {
             while let Some((scope, files, counter)) =
                 NEXT_WRITE.with(|next| next.borrow_mut().take())
             {
-                match save_store::write_scope(&scope, &files, counter).await {
-                    Ok(()) => SESSION.with(|session| {
-                        if let Some(session) = session.borrow_mut().as_mut() {
-                            session.stored = session.stored.max(counter);
-                        }
-                    }),
-                    Err(error) => warn(&format!("the local copy was not stored ({error})")),
+                let result = save_store::write_scope(&scope, &files, counter).await;
+                if let Err(error) = &result {
+                    warn(&format!("the local copy was not stored ({error})"));
                 }
+                SESSION.with(|session| {
+                    if let Some(session) = session.borrow_mut().as_mut() {
+                        match result {
+                            Ok(()) => session.stored = session.stored.max(counter),
+                            // Only the newest change's failure matters: a
+                            // newer one carries newer files and is written anyway.
+                            Err(_) if counter == session.counter => session.reports.write_failed(),
+                            Err(_) => {}
+                        }
+                    }
+                });
                 publish();
             }
             WRITING.with(|writing| writing.set(false));
@@ -1392,6 +1456,55 @@ mod tests {
         // Bytes moving from one fork to the other are a change.
         let moved = file("A/One", b"1r", b"");
         assert_ne!(files_fingerprint(&[one]), files_fingerprint(&[moved]));
+    }
+
+    #[test]
+    fn each_change_is_taken_once_and_one_not_stored_is_written_when_seen_again() {
+        let empty = files_fingerprint(&[]);
+        let first = files_fingerprint(&[file("A/One", b"1", b"")]);
+        let second = files_fingerprint(&[file("A/One", b"2", b"")]);
+        // A fresh start: no files, so anything the game writes is a change.
+        let mut reports = ReportTracker {
+            baseline: Some(empty),
+            ..ReportTracker::default()
+        };
+        assert_eq!(reports.report(empty, true, 0), Report::Ignore);
+        assert_eq!(reports.report(first, false, 0), Report::Change);
+        assert_eq!(reports.report(first, false, 7), Report::Ignore);
+
+        // The local write of that change failed (IndexedDB aborted it): the
+        // same files, scanned again at Exit, are written again, once.
+        reports.write_failed();
+        assert_eq!(reports.report(first, false, 7), Report::Rewrite);
+        assert_eq!(reports.report(first, false, 7), Report::Ignore);
+
+        // A newer set after a failed write is an ordinary change, and clears it.
+        reports.write_failed();
+        assert_eq!(reports.report(second, false, 7), Report::Change);
+        assert_eq!(reports.report(second, false, 8), Report::Ignore);
+    }
+
+    #[test]
+    fn the_first_report_is_what_was_loaded_and_is_sent_again_only_when_the_local_copy_won() {
+        let restored = files_fingerprint(&[file("A/One", b"1", b"")]);
+        let changed = files_fingerprint(&[file("A/One", b"2", b"")]);
+        // The local copy was newer than OtterTube's: its files are sent again,
+        // but an empty first report is not taken for them.
+        let mut reports = ReportTracker {
+            resend_first: true,
+            local_files: 1,
+            ..ReportTracker::default()
+        };
+        assert_eq!(reports.report(files_fingerprint(&[]), true, 5), Report::Ignore);
+        assert_eq!(reports.baseline, None);
+        assert_eq!(reports.report(restored, false, 5), Report::Resend);
+        assert_eq!(reports.report(restored, false, 5), Report::Ignore);
+        assert_eq!(reports.report(changed, false, 5), Report::Change);
+        // OtterTube's copy was taken: what the machine loaded is already level.
+        let mut reports = ReportTracker::default();
+        assert_eq!(reports.report(restored, false, 5), Report::Ignore);
+        assert_eq!(reports.report(restored, false, 5), Report::Ignore);
+        assert_eq!(reports.report(changed, false, 5), Report::Change);
     }
 
     #[test]

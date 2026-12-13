@@ -17,6 +17,8 @@ const DATA_FORK_FILE: &str = "data.fork";
 const RESOURCE_FORK_FILE: &str = "resource.fork";
 /// The metadata while it is still being written (see `save_write_steps`).
 const METADATA_PARTIAL_FILE: &str = "metadata.json.partial";
+/// Held while one save's files are replaced (`write_save_dir`).
+const WRITE_LOCK_FILE: &str = "write.lock";
 
 #[derive(Debug)]
 pub struct DesktopSaveStore {
@@ -524,6 +526,15 @@ fn apply_save_write_step(dir: &Path, step: &SaveWriteStep) -> io::Result<()> {
 
 fn write_save_dir(dir: &Path, data_fork: &[u8], resource_fork: &[u8], metadata: &[u8]) -> io::Result<()> {
     fs::create_dir_all(dir)?;
+    // A default save root has no session lock, so two instances of one archive
+    // can save the same file at once, and the staged names are shared: they
+    // take turns here, and each replaces the whole set. Released on return.
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(WRITE_LOCK_FILE))?;
+    lock.lock()?;
     settle_save_dir(dir)?;
     for step in save_write_steps(data_fork, resource_fork, metadata) {
         apply_save_write_step(dir, &step)?;
@@ -1213,9 +1224,37 @@ mod tests {
                     .map(|entry| entry.unwrap().file_name().into_string().unwrap())
                     .collect();
                 names.sort();
-                assert_eq!(names, [DATA_FORK_FILE, METADATA_FILE, RESOURCE_FORK_FILE]);
+                assert_eq!(names, [DATA_FORK_FILE, METADATA_FILE, RESOURCE_FORK_FILE, WRITE_LOCK_FILE]);
             }
         }
+    }
+
+    #[test]
+    fn a_second_instance_replacing_the_same_save_waits_for_the_first() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("saves");
+        let file = snapshot("Game/Scores");
+        let store = DesktopSaveStore::at_root(root.clone(), HashMap::new());
+        store.persist_save_file(&file).unwrap();
+        let dir = store.save_dir_for_vfs_path(&file.path);
+        // One instance is part way through replacing this save.
+        let held = fs::OpenOptions::new().write(true).open(dir.join(WRITE_LOCK_FILE)).unwrap();
+        held.lock().unwrap();
+        let newer = VfsFileSnapshot {
+            data_fork: b"newer".to_vec(),
+            resource_fork: b"from the second instance".to_vec(),
+            ..file.clone()
+        };
+        let second = std::thread::spawn({
+            let (root, newer) = (root.clone(), newer.clone());
+            move || DesktopSaveStore::at_root(root, HashMap::new()).persist_save_file(&newer)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(!second.is_finished(), "the second instance waits for the first");
+        assert_eq!(load_saved_files_from_root(&root).unwrap(), vec![file]);
+        drop(held);
+        second.join().unwrap().unwrap();
+        assert_eq!(load_saved_files_from_root(&root).unwrap(), vec![newer]);
     }
 
     #[test]

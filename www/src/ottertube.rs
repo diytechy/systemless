@@ -288,6 +288,23 @@ pub fn mode_keeps_saves(mode: Option<&str>) -> bool {
     matches!(mode, Some("host" | "self"))
 }
 
+/// How long leaving waits for the newest change to be stored and answered.
+pub const LEAVE_WAIT_MS: f64 = 3000.0;
+/// How many times in all one local write is tried before it is left to the
+/// next report of the same files (`ReportTracker::write_failed`).
+pub const LOCAL_WRITE_ATTEMPTS: u32 = 3;
+/// The pause before a failed local write is tried again.
+pub const LOCAL_WRITE_RETRY_MS: f64 = 200.0;
+
+/// Whether a local write that has now failed `failures` times is tried again:
+/// not once it has had its tries, nor when a newer change is already waiting
+/// to be written (that one takes its place). IndexedDB can abort one
+/// transaction and commit the next, and a change found by the scan Exit makes
+/// is reported only once.
+pub fn retry_local_write(failures: u32, newer_waiting: bool) -> bool {
+    !newer_waiting && failures < LOCAL_WRITE_ATTEMPTS
+}
+
 /// What the page does with a report of the running machine's files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Report {
@@ -408,8 +425,6 @@ mod link {
     /// after this long, then after twice as long, up to `MAX_RETRIES` times.
     const RETRY_FIRST_MS: f64 = 2500.0;
     const MAX_RETRIES: u32 = 4;
-    /// How long leaving waits for the newest change to be stored and answered.
-    const LEAVE_WAIT_MS: f64 = 3000.0;
 
     struct Session {
         game_id: &'static str,
@@ -862,17 +877,25 @@ mod link {
             return;
         }
         spawn_local(async {
+            // The counter of the write that is failing, and how often it has.
+            let mut failing = (0u64, 0u32);
             while let Some((scope, files, counter)) =
                 NEXT_WRITE.with(|next| next.borrow_mut().take())
             {
                 let result = save_store::write_scope(&scope, &files, counter).await;
+                let mut retry = false;
                 if let Err(error) = &result {
                     warn(&format!("the local copy was not stored ({error})"));
+                    let failures = if failing.0 == counter { failing.1 + 1 } else { 1 };
+                    failing = (counter, failures);
+                    let newer_waiting = NEXT_WRITE.with(|next| next.borrow().is_some());
+                    retry = retry_local_write(failures, newer_waiting);
                 }
                 SESSION.with(|session| {
                     if let Some(session) = session.borrow_mut().as_mut() {
-                        match result {
+                        match &result {
                             Ok(()) => session.stored = session.stored.max(counter),
+                            Err(_) if retry => {}
                             // Only the newest change's failure matters: a
                             // newer one carries newer files and is written anyway.
                             Err(_) if counter == session.counter => session.reports.write_failed(),
@@ -881,6 +904,17 @@ mod link {
                     }
                 });
                 publish();
+                if retry {
+                    // Tried again after a pause, unless a newer change arrives
+                    // meanwhile and takes its place.
+                    NEXT_WRITE.with(|next| {
+                        next.borrow_mut().get_or_insert((scope, files, counter));
+                    });
+                    wait_ms(LOCAL_WRITE_RETRY_MS).await;
+                } else if result.is_err() {
+                    // Given up: a later rewrite of the same files has its own tries.
+                    failing = (0, 0);
+                }
             }
             WRITING.with(|writing| writing.set(false));
         });
@@ -1475,6 +1509,16 @@ mod tests {
         for mode in [Some("none"), Some("HOST"), Some(""), None] {
             assert!(!mode_keeps_saves(mode), "{mode:?}");
         }
+    }
+
+    #[test]
+    fn a_failed_local_write_is_tried_again_until_its_tries_are_used_or_a_newer_one_waits() {
+        assert!(retry_local_write(1, false));
+        assert!(retry_local_write(2, false));
+        assert!(!retry_local_write(3, false), "three tries in all");
+        assert!(!retry_local_write(1, true), "a newer change takes its place");
+        // The pauses between the tries leave most of the time leaving waits for the writes themselves.
+        assert!(f64::from(LOCAL_WRITE_ATTEMPTS - 1) * LOCAL_WRITE_RETRY_MS <= LEAVE_WAIT_MS / 4.0);
     }
 
     #[test]

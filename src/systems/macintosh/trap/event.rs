@@ -440,9 +440,13 @@ impl super::TrapDispatcher {
             .advance_key_repeat(tick.wrapping_add(u32::from(rate_ticks)));
 
         let message = repeat.message();
-        if !self.generated_auto_key_messages.contains(&message) {
-            self.generated_auto_key_messages.push(message);
-        }
+        // Forget generated auto-keys the guest has already taken.
+        self.generated_auto_keys.retain(|&(when, message)| {
+            self.event_queue.iter().any(|event| {
+                event.what == Self::AUTO_KEY_EVENT && event.when == when && event.message == message
+            })
+        });
+        self.generated_auto_keys.push((tick, message));
         let modifiers = self.current_event_modifiers();
         self.event_queue.push_back(super::dispatch::QueuedEvent {
             what: Self::AUTO_KEY_EVENT,
@@ -463,16 +467,17 @@ impl super::TrapDispatcher {
     /// Auto-keys still survive a plain key release; only a later key press
     /// supersedes them. Modifier presses and duplicate host key-downs for a
     /// key already held never reach this (see `push_key_down_with_threshold`).
-    /// Only auto-keys the key repeat queued are dropped: one the guest posted
-    /// itself with `PostEvent` stays, unless it repeats a generated message
-    /// exactly (the two are then the same event record).
+    /// Only auto-keys the key repeat queued are dropped, matched by tick and
+    /// message: one the guest posted itself with `PostEvent` stays, unless it
+    /// was posted in the same tick with the same message as a generated one
+    /// still queued (the two event records are then identical).
     pub(super) fn drop_queued_auto_keys(&mut self) {
-        let generated = std::mem::take(&mut self.generated_auto_key_messages);
+        let generated = std::mem::take(&mut self.generated_auto_keys);
         if generated.is_empty() {
             return;
         }
         self.event_queue.retain(|event| {
-            event.what != Self::AUTO_KEY_EVENT || !generated.contains(&event.message)
+            event.what != Self::AUTO_KEY_EVENT || !generated.contains(&(event.when, event.message))
         });
     }
 

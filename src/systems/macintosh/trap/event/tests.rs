@@ -294,6 +294,34 @@ fn new_keydown_keeps_an_autokey_the_guest_posted_itself() {
 }
 
 #[test]
+fn new_keydown_keeps_a_guest_autokey_that_repeats_a_message_already_taken() {
+    // The guest takes the generated auto-key for `a`, then later posts its own
+    // autoKey with the same message: that one is the guest's, and stays.
+    let (mut disp, mut cpu, mut bus) = setup();
+    disp.set_sent_open_app_event_for_test(true);
+    queue_stale_auto_key_for_a(&mut disp, &mut cpu, &mut bus);
+    let (what, message, _, _, _, _, has_event) =
+        disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0020);
+    assert!(has_event);
+    assert_eq!((what, message), (5, 0x0000_0061), "the guest took the generated auto-key");
+    let later = disp.current_tick().wrapping_add(10);
+    disp.set_tick_count_for_test(&mut bus, later);
+    cpu.write_reg(Register::A0, 5);
+    cpu.write_reg(Register::D0, 0x0000_0061);
+    let result = disp.dispatch_event(false, 0x2F, &mut cpu, &mut bus);
+    assert!(result.unwrap().is_ok());
+    assert_eq!(cpu.read_reg(Register::D0), 0, "PostEvent queued the guest's autoKey");
+
+    disp.push_key_down(0x0B, b'b');
+    let queued: Vec<_> = disp
+        .event_queue
+        .iter()
+        .map(|event| (event.what, event.message))
+        .collect();
+    assert_eq!(queued, [(5, 0x0000_0061), (3, 0x0000_0B62)]);
+}
+
+#[test]
 fn modifier_press_keeps_a_queued_autokey() {
     // A modifier posts no keyDown of its own (it only changes the
     // modifiers of later events), so it does not supersede the auto-key.

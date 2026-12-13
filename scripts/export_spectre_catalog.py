@@ -57,6 +57,14 @@ def html5_controls(path=HTML5_CONTROLS):
     return read_json(path) if path.is_file() else None
 
 
+def html5_controls_for(audit, path=HTML5_CONTROLS):
+    """The HTML5 bindings when the audit exports a game on the HTML5 route, otherwise None,
+    so a leftover bindings file is never read by an export that does not use it."""
+    if not any(game.get("launchMode") == "html5" for game in audit["games"]):
+        return None
+    return html5_controls(path)
+
+
 def checked_button(index):
     if type(index) is not int or index in RESERVED or index not in BUTTONS:
         raise ValueError(f"invalid or reserved controller button {index!r}")
@@ -313,10 +321,11 @@ def main():
     inputs = [args.audit, installed, args.build_manifest, SHARED_CONTROLS,
               NATIVE_CONTROLS, HTML5_CONTROLS, args.runtime_exe]
     try:
+        audit = read_json(args.audit)
         documents = output_documents(
-            read_json(args.audit), read_json(installed),
+            audit, read_json(installed),
             load_manifest(args.build_manifest, verify_assets=False),
-            native_controls(), html5_controls(), library,
+            native_controls(), html5_controls_for(audit), library,
             args.runtime_exe.resolve(), args.web_server_url, args.legacy_title_match,
         )
         write_documents(documents, args.output, library, {path.resolve() for path in inputs})

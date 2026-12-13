@@ -1,4 +1,5 @@
 """The exporter tests use reviewed metadata and synthetic local paths only."""
+from collections import Counter
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -97,7 +98,9 @@ class ExportSpectreCatalogTest(unittest.TestCase):
         self.assertNotIn("clockwerx-html5", text)
         self.assertNotIn("trackAHtml5", text)
         self.assertEqual([game["slug"] for game in self.audit["games"] if game["launchMode"] == "html5"], [])
-        self.assertEqual(self.audit["tierCounts"], {"1": 0, "2": 8, "3": 53})
+        counted = Counter(str(game["tier"]) for game in self.audit["games"])
+        self.assertEqual(counted, {"2": 8, "3": 53})
+        self.assertEqual({tier: count for tier, count in self.audit["tierCounts"].items() if count}, counted)
 
     def test_the_html5_route_is_exported_with_its_bindings(self):
         documents = self.render(self.html5_audit(), HTML5_BINDINGS)
@@ -121,6 +124,13 @@ class ExportSpectreCatalogTest(unittest.TestCase):
         self.assertEqual(qualification(clockwerx), EMULATED_CLOCKWERX)
         self.assertNotIn("profiles/systemless-clockwerx-html5.json", documents)
         self.assertEqual(clockwerx, self.games(self.render())["clockwerx"])
+
+    def test_the_bindings_are_read_only_for_an_audit_that_uses_the_html5_route(self):
+        leftover = self.root / "gamepad-bindings.json"
+        leftover.write_text("{not json", encoding="utf-8")
+        self.assertIsNone(exporter.html5_controls_for(self.audit, leftover))
+        with self.assertRaises(ValueError):
+            exporter.html5_controls_for(self.html5_audit(), leftover)
 
     def test_bindings_alone_do_not_put_the_pilot_on_the_emulated_route(self):
         documents = self.render(html5=HTML5_BINDINGS)

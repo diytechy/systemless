@@ -280,6 +280,14 @@ pub fn files_fingerprint(files: &[VfsFileSnapshot]) -> u64 {
     hash
 }
 
+/// Whether the page keeps a user's saves under OtterTube's `mode`: `host`
+/// (OtterTube holds them, and the page keeps a local copy) or `self` (the page
+/// keeps them). Under `none`, or a mode this build does not know, it keeps
+/// nothing, as for Guest, whatever subject `init` names.
+pub fn mode_keeps_saves(mode: Option<&str>) -> bool {
+    matches!(mode, Some("host" | "self"))
+}
+
 /// What the page does with a report of the running machine's files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Report {
@@ -666,18 +674,20 @@ mod link {
                 .as_string()
                 .unwrap_or_else(|| "OtterTube did not answer".into()));
         }
+        let mode = js_field(&init, "mode").as_string();
         let subject = js_field(&init, "subject")
             .as_string()
-            .filter(|subject| is_subject(subject));
+            .filter(|subject| is_subject(subject) && mode_keeps_saves(mode.as_deref()));
         let Some(subject) = subject else {
-            // Guest, or a mode that names nobody: a session that keeps nothing.
+            // Guest, a mode that keeps nothing (`none`), or a subject that is
+            // not one: a session that keeps nothing.
             SESSION.with(|session| *session.borrow_mut() = Some(new_session(game.id)));
             register_page_callbacks();
             return Ok(());
         };
         let scope = namespaced_game_id(game.id, &subject);
         let mut session = new_session(game.id);
-        session.host_saves = js_field(&init, "mode").as_string().as_deref() == Some("host");
+        session.host_saves = mode.as_deref() == Some("host");
 
         // The local copy counts only with its counter, which is committed in
         // the same transaction as the files it belongs to.
@@ -1456,6 +1466,15 @@ mod tests {
         // Bytes moving from one fork to the other are a change.
         let moved = file("A/One", b"1r", b"");
         assert_ne!(files_fingerprint(&[one]), files_fingerprint(&[moved]));
+    }
+
+    #[test]
+    fn only_host_and_self_keep_a_users_saves() {
+        assert!(mode_keeps_saves(Some("host")));
+        assert!(mode_keeps_saves(Some("self")));
+        for mode in [Some("none"), Some("HOST"), Some(""), None] {
+            assert!(!mode_keeps_saves(mode), "{mode:?}");
+        }
     }
 
     #[test]

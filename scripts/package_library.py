@@ -1,5 +1,6 @@
 """Package an opt-in private library after Trunk completes; never publish it."""
 import argparse
+import ipaddress
 import json
 import re
 import shutil
@@ -11,13 +12,36 @@ GAMES=('koji','clockwerx','delirium')
 # The OtterTube add-on bundle (Cargo feature `ottertube`): these three and no others.
 OTTERTUBE_SLUGS=('clockwerx','delirium','blobbo')
 ORIGIN=re.compile(r'(https?)://([a-z0-9.\-]+|\[[0-9a-f:]+\])(?::([0-9]{1,5}))?\Z')
+NUMERIC_LABEL=re.compile(r'(?:[0-9]+|0x[0-9a-f]*)\Z')
+DOTTED_QUAD=re.compile(r'(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\Z')
+
+def ipv6_host(literal, origin):
+    """`[address]` as a browser serialises it (WHATWG URL): lower-case hex, no leading zeros,
+    the first longest run of two or more zero pieces written `::`, never a dotted IPv4 tail."""
+    try:
+        packed=ipaddress.IPv6Address(literal[1:-1]).packed
+    except ValueError:
+        raise ValueError('Name OtterTube origins in full: not an IPv6 address: '+repr(origin)) from None
+    pieces=[format(int.from_bytes(packed[i:i+2],'big'),'x') for i in range(0,16,2)]
+    start,length=None,1
+    i=0
+    while i<8:
+        j=i
+        while j<8 and pieces[j]=='0': j+=1
+        if j-i>length: start,length=i,j-i
+        i=max(j,i+1)
+    if start is None:
+        return '['+':'.join(pieces)+']'
+    return '['+':'.join(pieces[:start])+'::'+':'.join(pieces[start+length:])+']'
 
 def normalise_origin(origin):
     """An origin as a browser reports it, or ValueError.
 
     A browser's `event.origin` is lower-case and leaves the default port out, and the add-on
     client compares the listed origins to it exactly. `HTTPS://Host:443` would be listed and
-    never matched, so it is rewritten; anything that is not an origin is refused.
+    never matched, so it is rewritten, as is an IPv6 address spelled out in full; an IPv4
+    address a browser would rewrite (`127.000.000.001`, `0x7f.1`) is refused rather than
+    guessed at, and so is anything that is not an origin.
     """
     if not isinstance(origin, str):
         raise ValueError('Name OtterTube origins in full: https://host[:port], no path or wildcard')
@@ -25,6 +49,11 @@ def normalise_origin(origin):
     if not match:
         raise ValueError('Name OtterTube origins in full: https://host[:port], no path or wildcard: '+repr(origin))
     scheme, host, port = match.groups()
+    if host.startswith('['):
+        host=ipv6_host(host,origin)
+    elif NUMERIC_LABEL.match(host.rstrip('.').rsplit('.',1)[-1]) and not DOTTED_QUAD.match(host):
+        # A browser reads a host that ends in a number as an IPv4 address and rewrites it.
+        raise ValueError('Name OtterTube origins in full: write an IPv4 host as four decimal numbers: '+repr(origin))
     if port is not None and not 0 < int(port) < 65536:
         raise ValueError('Name OtterTube origins in full: the port is out of range: '+repr(origin))
     if port is None or int(port) == (443 if scheme == 'https' else 80):

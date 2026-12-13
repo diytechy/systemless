@@ -150,7 +150,10 @@ class OtterTubeBundleTests(unittest.TestCase):
     def test_hosts_must_be_full_origins(self):
         for hosts in ([],['*'],['https://ottertube.example/'],['https://ottertube.example/app'],['ottertube.example'],
                       ['https://*.example'],['ftp://ottertube.example'],['https://ottertube.example:0'],
-                      ['https://ottertube.example:70000'],['https://user@ottertube.example'],['https://otter tube.example'],[None]):
+                      ['https://ottertube.example:70000'],['https://user@ottertube.example'],['https://otter tube.example'],[None],
+                      # Not an IPv6 address; IPv4 spellings a browser would rewrite are refused, not guessed at.
+                      ['http://[2001:db8::1::2]'],['http://[:]'],['http://127.000.000.001'],['http://0x7f.1'],
+                      ['http://127.1'],['http://192.0.2.256']):
             with self.assertRaisesRegex(ValueError,'origins in full'):
                 package(self.dist,self.manifest,self.media,hosts)
 
@@ -160,7 +163,17 @@ class OtterTubeBundleTests(unittest.TestCase):
         self.assertEqual(normalise_origin('http://127.0.0.1:80'),'http://127.0.0.1')
         self.assertEqual(normalise_origin(' https://ottertube.example:8443 '),'https://ottertube.example:8443')
         self.assertEqual(normalise_origin('http://ottertube.example:443'),'http://ottertube.example:443')
-        self.assertEqual(normalise_origin('https://[FD00::1]:08443'),'https://[fd00::1]:8443')
+        # IPv6 hosts from the documentation range (2001:db8::/32), as a browser serialises them:
+        # lower case, no leading zeros, the first longest run of two or more zero pieces as `::`.
+        self.assertEqual(normalise_origin('https://[2001:DB8::1]:08443'),'https://[2001:db8::1]:8443')
+        self.assertEqual(normalise_origin('http://[2001:0db8:0000:0000:0000:0000:0000:0001]'),'http://[2001:db8::1]')
+        self.assertEqual(normalise_origin('http://[2001:db8:0:0:1:0:0:1]:8098'),'http://[2001:db8::1:0:0:1]:8098')
+        self.assertEqual(normalise_origin('http://[2001:db8:1:0:0:2:0:0]'),'http://[2001:db8:1::2:0:0]')
+        self.assertEqual(normalise_origin('http://[2001:db8:0:1:1:1:1:1]'),'http://[2001:db8:0:1:1:1:1:1]')
+        self.assertEqual(normalise_origin('http://[0:0:0:0:0:0:0:1]'),'http://[::1]')
+        self.assertEqual(normalise_origin('http://[::ffff:c000:0280]'),'http://[::ffff:c000:280]')
+        self.assertEqual(normalise_origin('http://[::]:8098'),'http://[::]:8098')
+        self.assertEqual(normalise_origin('https://ottertube1.example'),'https://ottertube1.example')
         package(self.dist,self.manifest,self.media,['HTTPS://OtterTube.Example:443','https://ottertube.example','http://127.0.0.1:8098'])
         html=(self.dist/'index.html').read_text(encoding='utf-8')
         self.assertIn('content="https://ottertube.example http://127.0.0.1:8098"',html)

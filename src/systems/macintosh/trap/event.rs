@@ -440,6 +440,16 @@ impl super::TrapDispatcher {
             .advance_key_repeat(tick.wrapping_add(u32::from(rate_ticks)));
 
         let message = repeat.message();
+        let modifiers = self.current_event_modifiers();
+        self.event_queue.push_back(super::dispatch::QueuedEvent {
+            what: Self::AUTO_KEY_EVENT,
+            message,
+            when: tick,
+            where_v: self.input_state.mouse_position().0,
+            where_h: self.input_state.mouse_position().1,
+            modifiers,
+        });
+        // Remembered once it is queued, so the pruning below keeps it.
         self.generated_auto_keys.insert((tick, message));
         let remembered = self.generated_auto_keys.len();
         if remembered >= 256 && remembered.is_power_of_two() {
@@ -455,15 +465,6 @@ impl super::TrapDispatcher {
                 .collect();
             self.generated_auto_keys.retain(|key| queued.contains(key));
         }
-        let modifiers = self.current_event_modifiers();
-        self.event_queue.push_back(super::dispatch::QueuedEvent {
-            what: Self::AUTO_KEY_EVENT,
-            message,
-            when: tick,
-            where_v: self.input_state.mouse_position().0,
-            where_h: self.input_state.mouse_position().1,
-            modifiers,
-        });
     }
 
     /// Drop every auto-key still waiting in the queue, because a new key

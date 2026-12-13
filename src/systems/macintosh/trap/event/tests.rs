@@ -344,6 +344,31 @@ fn a_long_held_key_does_not_remember_every_repeat_the_guest_took() {
 }
 
 #[test]
+fn new_keydown_drops_every_queued_repeat_of_a_long_held_key() {
+    // 300 repeats the guest never takes cross the 256 at which the remembered
+    // repeats are first pruned; the repeat posted then must still be dropped.
+    let (mut disp, mut cpu, mut bus) = setup();
+    disp.set_sent_open_app_event_for_test(true);
+    disp.push_key_down(0x00, b'a');
+    let (_, _, _, _, _, _, has_event) = disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0008);
+    assert!(has_event);
+    for _ in 0..300 {
+        let next_tick = disp.current_tick().wrapping_add(100);
+        disp.set_tick_count_for_test(&mut bus, next_tick);
+        disp.post_auto_key_if_due(bus.read_word(addr::SYS_EVT_MASK), 1);
+    }
+    assert_eq!(disp.event_queue.len(), 300, "every repeat is queued");
+    disp.push_key_up(0x00, b'a');
+    disp.push_key_down(0x0B, b'b');
+    let queued: Vec<_> = disp
+        .event_queue
+        .iter()
+        .map(|event| (event.what, event.message))
+        .collect();
+    assert_eq!(queued, [(3, 0x0000_0B62)], "only the new keyDown remains");
+}
+
+#[test]
 fn modifier_press_keeps_a_queued_autokey() {
     // A modifier posts no keyDown of its own (it only changes the
     // modifiers of later events), so it does not supersede the auto-key.

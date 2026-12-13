@@ -397,17 +397,7 @@ impl DesktopSaveStore {
     }
 
     fn delete_save_file(&self, path: &str) -> io::Result<()> {
-        let dir = self.save_dir_for_vfs_path(path);
-        match fs::remove_dir_all(&dir) {
-            Ok(()) => {
-                if let Some(parent) = dir.parent() {
-                    self.prune_empty_parent_dirs(parent.to_path_buf());
-                }
-                Ok(())
-            }
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(err) => Err(err),
-        }
+        remove_save_dir(&self.save_dir_for_vfs_path(path))
     }
 
     fn save_dir_for_vfs_path(&self, path: &str) -> PathBuf {
@@ -440,20 +430,6 @@ impl DesktopSaveStore {
             dir.push("%00");
         }
         dir
-    }
-
-    fn prune_empty_parent_dirs(&self, mut dir: PathBuf) {
-        while dir != self.root {
-            match fs::remove_dir(&dir) {
-                Ok(()) => {
-                    let Some(parent) = dir.parent() else {
-                        break;
-                    };
-                    dir = parent.to_path_buf();
-                }
-                Err(_) => break,
-            }
-        }
     }
 }
 
@@ -526,19 +502,82 @@ fn apply_save_write_step(dir: &Path, step: &SaveWriteStep) -> io::Result<()> {
 
 fn write_save_dir(dir: &Path, data_fork: &[u8], resource_fork: &[u8], metadata: &[u8]) -> io::Result<()> {
     fs::create_dir_all(dir)?;
-    // A default save root has no session lock, so two instances of one archive
-    // can save the same file at once, and the staged names are shared: they
-    // take turns here, and each replaces the whole set. Released on return.
-    let lock = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(dir.join(WRITE_LOCK_FILE))?;
-    lock.lock()?;
+    let _lock = lock_save_dir(dir, LockMode::Exclusive)?;
     settle_save_dir(dir)?;
     for step in save_write_steps(data_fork, resource_fork, metadata) {
         apply_save_write_step(dir, &step)?;
     }
+    Ok(())
+}
+
+/// How a save's lock is held: shared by readers, exclusive for a writer or a delete.
+#[derive(Clone, Copy, PartialEq)]
+enum LockMode {
+    Shared,
+    Exclusive,
+}
+
+/// Take one save's lock (`WRITE_LOCK_FILE` in its directory), released when
+/// the returned file is dropped.
+///
+/// A default save folder has no session lock, so two instances of one archive
+/// can read, replace and delete the same save at once, and the staged names
+/// are shared: every reader, writer and delete takes this lock, so a reader
+/// never sees a set part way through a replacement or a delete. The lock file
+/// is never removed, not even when its save is deleted: an instance waiting
+/// on a removed file would hold a lock that a third one, opening a new file of
+/// the same name, would not see.
+///
+/// Only a writer or a delete creates the file. A reader opens it if it is
+/// there and reads without it if not (a save written before locks, or a store
+/// being imported, which a read must never alter): `Ok(None)`.
+fn lock_save_dir(dir: &Path, mode: LockMode) -> io::Result<Option<fs::File>> {
+    let path = dir.join(WRITE_LOCK_FILE);
+    let lock = match mode {
+        LockMode::Exclusive => fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)?,
+        LockMode::Shared => match fs::File::open(&path) {
+            Ok(lock) => lock,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(err) => return Err(err),
+        },
+    };
+    match mode {
+        LockMode::Shared => lock.lock_shared()?,
+        LockMode::Exclusive => lock.lock()?,
+    }
+    Ok(Some(lock))
+}
+
+/// Delete one save under its lock: the metadata first, so a reader that
+/// comes after finds no save rather than a set with its forks gone, then the
+/// rest. The directory and its lock file stay (`lock_save_dir`); the next
+/// save of the same name reuses them, and a directory that holds only a lock
+/// file is not a save (`collect_save_dirs`).
+fn remove_save_dir(dir: &Path) -> io::Result<()> {
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    let _lock = lock_save_dir(dir, LockMode::Exclusive)?;
+    let names = [
+        staged(METADATA_FILE),
+        METADATA_FILE.into(),
+        METADATA_PARTIAL_FILE.into(),
+        staged(DATA_FORK_FILE),
+        DATA_FORK_FILE.into(),
+        staged(RESOURCE_FORK_FILE),
+        RESOURCE_FORK_FILE.into(),
+    ];
+    for name in names {
+        match fs::remove_file(dir.join(name)) {
+            Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+            _ => {}
+        }
+    }
+    sync_dir(dir);
     Ok(())
 }
 
@@ -654,11 +693,15 @@ fn read_manifest(root: &Path) -> io::Result<StoreManifest> {
     Ok(manifest)
 }
 
-fn strict_snapshots(root: &Path) -> io::Result<Vec<VfsFileSnapshot>> {
-    let mut paths = Vec::new();
-    collect_metadata_files(root, &mut paths)?;
-    paths.sort();
-    paths.iter().map(|p| read_saved_file(p, is_user_save_path)).collect()
+fn strict_snapshots(store_dir: &Path) -> io::Result<Vec<VfsFileSnapshot>> {
+    let mut dirs = Vec::new();
+    collect_save_dirs(store_dir, &mut dirs)?;
+    dirs.sort();
+    let mut files = Vec::new();
+    for dir in &dirs {
+        files.extend(read_save_dir(dir, is_user_save_path)?);
+    }
+    Ok(files)
 }
 
 /// A retained legacy backup must not silently transfer state to a later
@@ -790,7 +833,7 @@ fn prepare_store(game_path: &Path, data_dir: &Path, import: Option<&Path>) -> io
     if existed {
         let live = DesktopSaveStore::at_root(root.clone(), HashMap::new());
         for snapshot in &snapshots {
-            if live.save_dir_for_vfs_path(&snapshot.path).try_exists()? {
+            if holds_save(&live.save_dir_for_vfs_path(&snapshot.path))? {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
                     format!("save import destination already exists: {}", snapshot.path),
@@ -833,7 +876,7 @@ fn prepare_store(game_path: &Path, data_dir: &Path, import: Option<&Path>) -> io
                         DesktopSaveStore::at_root(staging.join(index.to_string()), HashMap::new())
                             .save_dir_for_vfs_path(&snapshot.path);
                     let target = live.save_dir_for_vfs_path(&snapshot.path);
-                    if target.try_exists()? {
+                    if holds_save(&target)? {
                         return Err(io::Error::new(
                             io::ErrorKind::AlreadyExists,
                             format!(
@@ -842,17 +885,30 @@ fn prepare_store(game_path: &Path, data_dir: &Path, import: Option<&Path>) -> io
                             ),
                         ));
                     }
+                    if target.try_exists()? {
+                        // A deleted save's directory, kept for its lock file
+                        // (`remove_save_dir`): no rename onto it; write the
+                        // save there under that lock instead.
+                        live.persist_save_file(snapshot)?;
+                        published.push((target, true));
+                        continue;
+                    }
                     if let Some(parent) = target.parent() {
                         fs::create_dir_all(parent)?;
                     }
                     fs::rename(source, &target)?;
-                    published.push(target);
+                    published.push((target, false));
                 }
                 fs::rename(staging.join("manifest.json"), root.join("manifest.json"))
             })();
             if let Err(error) = publish {
-                for target in published.into_iter().rev() {
-                    if let Err(rollback) = fs::remove_dir_all(&target) {
+                for (target, reused) in published.into_iter().rev() {
+                    let undone = if reused {
+                        remove_save_dir(&target)
+                    } else {
+                        fs::remove_dir_all(&target)
+                    };
+                    if let Err(rollback) = undone {
                         return Err(io::Error::other(format!(
                             "{error}; import rollback at {} failed: {rollback}",
                             target.display()
@@ -902,22 +958,22 @@ fn load_saved_files_from_root(root: &Path) -> io::Result<Vec<VfsFileSnapshot>> {
 }
 
 fn load_saved_files_matching(
-    root: &Path,
+    store_dir: &Path,
     include: impl Fn(&str) -> bool,
 ) -> io::Result<Vec<VfsFileSnapshot>> {
-    if !root.exists() {
+    if !store_dir.exists() {
         return Ok(Vec::new());
     }
 
-    let mut metadata_files = Vec::new();
-    collect_metadata_files(root, &mut metadata_files)?;
+    let mut save_dirs = Vec::new();
+    collect_save_dirs(store_dir, &mut save_dirs)?;
     let mut files = Vec::new();
-    for metadata_path in metadata_files {
-        match read_saved_file(&metadata_path, &include) {
-            Ok(file) => files.push(file),
+    for dir in save_dirs {
+        match read_save_dir(&dir, &include) {
+            Ok(file) => files.extend(file),
             Err(err) => eprintln!(
                 "[SYSTEMLESS] Skipping unreadable desktop save {}: {}",
-                metadata_path.display(),
+                dir.display(),
                 err
             ),
         }
@@ -930,26 +986,57 @@ fn load_saved_files_matching(
     Ok(files)
 }
 
-fn collect_metadata_files(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
+/// Every directory under `dir` that holds a save: its metadata, or a
+/// committed write of it not yet moved into place. A directory left with
+/// only its lock file by a delete is not one.
+/// Does `dir` hold a save: committed metadata, or a staged set that commits
+/// it? A directory a delete left with only its lock file does not.
+fn holds_save(dir: &Path) -> io::Result<bool> {
+    Ok(dir.join(METADATA_FILE).try_exists()? || dir.join(staged(METADATA_FILE)).try_exists()?)
+}
+
+fn collect_save_dirs(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
     let committed = staged(METADATA_FILE);
-    let mut metadata = None;
+    let mut holds_save = false;
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
         let file_type = entry.file_type()?;
         if file_type.is_dir() {
-            collect_metadata_files(&path, out)?;
-        } else if file_type.is_file() && entry.file_name() == OsStr::new(METADATA_FILE) {
-            metadata.get_or_insert(path);
-        } else if file_type.is_file() && entry.file_name() == OsStr::new(&committed) {
-            // A committed write not yet moved into place: its set is the current one.
-            metadata = Some(path);
+            collect_save_dirs(&path, out)?;
+        } else if file_type.is_file()
+            && (entry.file_name() == OsStr::new(METADATA_FILE)
+                || entry.file_name() == OsStr::new(&committed))
+        {
+            holds_save = true;
         }
     }
-    out.extend(metadata);
+    if holds_save {
+        out.push(dir.to_path_buf());
+    }
     Ok(())
 }
 
+/// Read the save in `dir` under its shared lock (`lock_save_dir`), so a
+/// writer or a delete in another instance is either finished or not begun.
+/// `Ok(None)` when the save was deleted after its directory was listed.
+fn read_save_dir(
+    dir: &Path,
+    include: impl FnOnce(&str) -> bool,
+) -> io::Result<Option<VfsFileSnapshot>> {
+    let _lock = lock_save_dir(dir, LockMode::Shared)?;
+    // A committed write not yet moved into place: its set is the current one.
+    let metadata_path = [staged(METADATA_FILE), METADATA_FILE.into()]
+        .into_iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.is_file());
+    match metadata_path {
+        Some(path) => read_saved_file(&path, include).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Read one save from its metadata file; the caller holds its lock.
 fn read_saved_file(
     metadata_path: &Path,
     include: impl FnOnce(&str) -> bool,
@@ -1258,11 +1345,130 @@ mod tests {
         // would be done in milliseconds.
         started.recv().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(1000));
-        assert!(!second.is_finished(), "the second instance waits for the first");
-        assert_eq!(load_saved_files_from_root(&root).unwrap(), vec![file]);
+        assert!(
+            !second.is_finished(),
+            "the second instance waits for the first"
+        );
         drop(held);
         second.join().unwrap().unwrap();
         assert_eq!(load_saved_files_from_root(&root).unwrap(), vec![newer]);
+    }
+
+    /// Run `act` on a second thread while this one holds the lock of `dir`,
+    /// show that it waits, then release the lock and return what it did.
+    fn waits_for_the_lock<T: Send + 'static>(
+        dir: &Path,
+        mode: LockMode,
+        act: impl FnOnce() -> T + Send + 'static,
+    ) -> T {
+        let held = lock_save_dir(dir, mode).unwrap().unwrap();
+        let (starting, started) = std::sync::mpsc::channel();
+        let second = std::thread::spawn(move || {
+            starting.send(()).unwrap();
+            act()
+        });
+        started.recv().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(
+            !second.is_finished(),
+            "the second instance waits for the lock"
+        );
+        drop(held);
+        second.join().unwrap()
+    }
+
+    #[test]
+    fn a_second_instance_reads_a_save_only_once_its_replacement_is_done() {
+        let temp = tempfile::tempdir().unwrap();
+        let saves = temp.path().join("saves");
+        let file = snapshot("Game/Scores");
+        let store = DesktopSaveStore::at_root(saves.clone(), HashMap::new());
+        store.persist_save_file(&file).unwrap();
+        let dir = store.save_dir_for_vfs_path(&file.path);
+        let loaded = waits_for_the_lock(&dir, LockMode::Exclusive, {
+            let saves = saves.clone();
+            move || {
+                let mut reader = DesktopSaveStore::at_root(saves.clone(), HashMap::new());
+                (
+                    reader.load_saved_files(),
+                    strict_snapshots(&saves).unwrap(),
+                )
+            }
+        });
+        assert_eq!(loaded, (vec![file.clone()], vec![file]));
+    }
+
+    #[test]
+    fn a_second_instance_deletes_a_save_only_once_its_readers_are_done_and_keeps_the_lock() {
+        let temp = tempfile::tempdir().unwrap();
+        let saves = temp.path().join("saves");
+        let file = snapshot("Game/Scores");
+        let store = DesktopSaveStore::at_root(saves.clone(), HashMap::new());
+        store.persist_save_file(&file).unwrap();
+        let dir = store.save_dir_for_vfs_path(&file.path);
+        waits_for_the_lock(&dir, LockMode::Shared, {
+            let (saves, path) = (saves.clone(), file.path.clone());
+            move || DesktopSaveStore::at_root(saves, HashMap::new()).delete_save_file(&path)
+        })
+        .unwrap();
+        assert!(load_saved_files_from_root(&saves).unwrap().is_empty());
+        let names: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(names, [WRITE_LOCK_FILE], "the lock file outlives its save");
+        // The same save written again reuses the directory and its lock.
+        store.persist_save_file(&file).unwrap();
+        assert_eq!(load_saved_files_from_root(&saves).unwrap(), vec![file]);
+    }
+
+    #[test]
+    fn two_instances_on_one_root_never_read_a_mixed_or_half_deleted_save() {
+        let temp = tempfile::tempdir().unwrap();
+        let saves = temp.path().join("saves");
+        let first = snapshot("Game/Scores");
+        let second = VfsFileSnapshot {
+            data_fork: vec![7; 4096],
+            resource_fork: b"second".to_vec(),
+            modified_date: 999,
+            ..first.clone()
+        };
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        // One instance keeps replacing and deleting the save; the other keeps
+        // loading it, as two copies of one game on the default save folder do.
+        let writer = std::thread::spawn({
+            let (saves, first, second, stop) =
+                (saves.clone(), first.clone(), second.clone(), stop.clone());
+            move || {
+                let store = DesktopSaveStore::at_root(saves, HashMap::new());
+                let mut round = 0usize;
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    match round % 3 {
+                        0 => store.persist_save_file(&first).unwrap(),
+                        1 => store.persist_save_file(&second).unwrap(),
+                        _ => store.delete_save_file(&first.path).unwrap(),
+                    }
+                    round += 1;
+                }
+                round
+            }
+        });
+        let started = std::time::Instant::now();
+        let mut reads = 0;
+        while started.elapsed() < std::time::Duration::from_millis(1500) {
+            let loaded = load_saved_files_from_root(&saves).unwrap();
+            assert!(
+                loaded.is_empty() || loaded == [first.clone()] || loaded == [second.clone()],
+                "read {reads} found a mixed save: {loaded:?}"
+            );
+            reads += 1;
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        let rounds = writer.join().unwrap();
+        assert!(
+            rounds > 3 && reads > 3,
+            "both instances ran ({rounds} writes, {reads} reads)"
+        );
     }
 
     #[test]
@@ -1517,6 +1723,35 @@ mod tests {
             load_saved_files_from_root(&recovery).unwrap(),
             vec![snapshot("Game/Recovered")]
         );
+    }
+
+    #[test]
+    fn an_import_leaves_its_source_as_it_was_and_lands_over_a_deleted_save() {
+        let temp = tempfile::tempdir().unwrap();
+        let game = temp.path().join("Game.sit");
+        fs::write(&game, b"archive").unwrap();
+        let data = temp.path().join("data");
+        let saves = prepare_store(&game, &data, None).unwrap();
+        let live = DesktopSaveStore::at_root(saves.clone(), HashMap::new());
+        live.persist_save_file(&snapshot("Game/Pilot")).unwrap();
+        live.delete_save_file("Game/Pilot").unwrap();
+        // A store written before saves were locked: no lock files at all.
+        let source = temp.path().join("old-location");
+        write_snapshot(&source, &snapshot("Game/Pilot"));
+        let source_dir = DesktopSaveStore::at_root(source.clone(), HashMap::new())
+            .save_dir_for_vfs_path("Game/Pilot");
+        fs::remove_file(source_dir.join(WRITE_LOCK_FILE)).unwrap();
+        prepare_store(&game, &data, Some(&source)).unwrap();
+        assert_eq!(
+            load_saved_files_from_root(&saves).unwrap(),
+            vec![snapshot("Game/Pilot")]
+        );
+        assert!(!source_dir.join(WRITE_LOCK_FILE).exists());
+        assert_eq!(
+            load_saved_files_from_root(&source).unwrap(),
+            vec![snapshot("Game/Pilot")]
+        );
+        assert!(!source_dir.join(WRITE_LOCK_FILE).exists());
     }
 
     #[test]

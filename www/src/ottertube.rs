@@ -442,6 +442,15 @@ mod link {
         acknowledged: u64,
         /// The counter of the last local commit (files and counter together).
         stored: u64,
+        /// The counter the scope holds as this page last read or committed it
+        /// (`None`: no copy). A local write goes only over this one
+        /// (`save_store::write_scope`), and a checkpoint goes only once its
+        /// files are committed under it.
+        committed: Option<u64>,
+        /// Another window of the same child and game saved since this page
+        /// read the copy. This page keeps nothing more (`frozen`) and asks the
+        /// child to reload.
+        conflict: bool,
         retries: u32,
         retry_waiting: bool,
         /// The held save could not be used. Nothing is sent and nothing is
@@ -472,6 +481,7 @@ mod link {
         static WRITING: Cell<bool> = const { Cell::new(false) };
         static SCANNER: RefCell<Option<SaveScanner>> = const { RefCell::new(None) };
         static LEAVING: Cell<Option<RwSignal<bool>>> = const { Cell::new(None) };
+        static CONFLICT: Cell<Option<RwSignal<bool>>> = const { Cell::new(None) };
         static HALTED: Cell<bool> = const { Cell::new(false) };
     }
 
@@ -530,7 +540,7 @@ mod link {
 
     /// A browser check's request in the page address: `paused` stops the
     /// machine's periodic save scan, `paused-slow` also makes an explicit scan
-    /// answer late. Nothing in OtterTube sets it.
+    /// answer late, and `paused-error` makes it fail. Nothing in OtterTube sets it.
     fn test_scan_mode() -> Option<String> {
         let location = web_sys::window()?.location();
         // Loopback only: a bundle served from a real name never acts on it.
@@ -545,7 +555,11 @@ mod link {
             .trim_start_matches('?')
             .split('&')
             .find_map(|pair| pair.strip_prefix("systemless-test-scan="))?;
-        matches!(value, "paused" | "paused-slow").then(|| value.to_string())
+        matches!(value, "paused" | "paused-slow" | "paused-error").then(|| value.to_string())
+    }
+
+    pub fn test_scan_fails() -> bool {
+        test_scan_mode().as_deref() == Some("paused-error")
     }
 
     pub fn test_scan_delay_ms() -> f64 {
@@ -656,10 +670,26 @@ mod link {
                     "data-save-host",
                     if session.host_saves { "on" } else { "off" }.to_string(),
                 ),
+                (
+                    "data-save-conflict",
+                    if session.conflict { "on" } else { "off" }.to_string(),
+                ),
             ] {
                 let _ = root.set_attribute(name, &value);
             }
         });
+    }
+
+    /// Whether the scan asked for at Exit answered, on the page's top
+    /// element, for the browser checks: "scanned" or "not-scanned".
+    fn note_exit_scan(scanned: bool) {
+        if let Some(app) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.query_selector(".app--ottertube").ok().flatten())
+        {
+            let value = if scanned { "scanned" } else { "not-scanned" };
+            let _ = app.set_attribute("data-save-exit-scan", value);
+        }
     }
 
     fn new_session(game_id: &'static str) -> Session {
@@ -672,6 +702,8 @@ mod link {
             latest: None,
             acknowledged: 0,
             stored: 0,
+            committed: None,
+            conflict: false,
             retries: 0,
             retry_waiting: false,
             frozen: false,
@@ -706,10 +738,13 @@ mod link {
 
         // The local copy counts only with its counter, which is committed in
         // the same transaction as the files it belongs to.
+        // A copy that could not be read is not "no copy": what this tab would
+        // write over is unknown, so it keeps and sends nothing this time.
+        let mut read_failed = None;
         let local_state = match save_store::read_scope_state(&scope).await {
             Ok(state) => state,
             Err(error) => {
-                warn(&format!("the local copy could not be read ({error})"));
+                read_failed = Some(format!("the local copy could not be read ({error})"));
                 None
             }
         };
@@ -732,6 +767,9 @@ mod link {
                         None
                     }
                 });
+        if read_failed.is_some() {
+            unusable = read_failed;
+        }
         let mut resume = match unusable {
             Some(_) if local.is_some() => Resume::KeepLocal,
             Some(_) => Resume::Fresh,
@@ -739,14 +777,19 @@ mod link {
         };
         session.counter = local.unwrap_or(0);
         session.stored = session.counter;
+        session.committed = local;
+        let mut stale = false;
         if resume == Resume::TakeSaved {
             let bundle = saved.as_ref().expect("a save to take");
-            match save_store::write_scope(&scope, &bundle.files, bundle.counter).await {
+            match save_store::write_scope(&scope, &bundle.files, bundle.counter, local).await {
                 Ok(()) => {
                     session.counter = bundle.counter;
                     session.stored = bundle.counter;
+                    session.committed = Some(bundle.counter);
                     session.acknowledged = bundle.counter;
                 }
+                // Another window committed between the read and this write.
+                Err(save_store::ScopeWriteError::Stale) => stale = true,
                 Err(error) => {
                     unusable = Some(format!(
                         "the save held could not be stored on this device: {error}"
@@ -765,6 +808,9 @@ mod link {
             ));
             session.host_saves = false;
             session.frozen = true;
+        }
+        if stale {
+            enter_conflict(&mut session);
         }
         note(BLOCKED_KEY, &scope, unusable.as_deref());
         // A fresh start has no files; anything the game then writes is a change.
@@ -852,7 +898,11 @@ mod link {
                 Ok(text) => {
                     note(OVERSIZE_KEY, &scope, None);
                     session.latest = Some((session.counter, text.clone()));
-                    session.host_saves.then_some((session.counter, text))
+                    // A change goes once its local write commits (`queue_local_write`):
+                    // a write refused because another window saved first must not reach
+                    // OtterTube either. What the local copy already holds goes now.
+                    (session.host_saves && session.committed == Some(session.counter))
+                        .then_some((session.counter, text))
                 }
                 Err(error) => {
                     // Keep playing: the local copy still holds everything. The
@@ -882,7 +932,24 @@ mod link {
             while let Some((scope, files, counter)) =
                 NEXT_WRITE.with(|next| next.borrow_mut().take())
             {
-                let result = save_store::write_scope(&scope, &files, counter).await;
+                let expected = SESSION.with(|session| {
+                    session
+                        .borrow()
+                        .as_ref()
+                        .and_then(|session| session.committed)
+                });
+                let result = save_store::write_scope(&scope, &files, counter, expected).await;
+                if result == Err(save_store::ScopeWriteError::Stale) {
+                    // Another window saved since: nothing more is written or sent here.
+                    NEXT_WRITE.with(|next| next.borrow_mut().take());
+                    SESSION.with(|session| {
+                        if let Some(session) = session.borrow_mut().as_mut() {
+                            enter_conflict(session);
+                        }
+                    });
+                    publish();
+                    break;
+                }
                 let mut retry = false;
                 if let Err(error) = &result {
                     warn(&format!("the local copy was not stored ({error})"));
@@ -891,10 +958,24 @@ mod link {
                     let newer_waiting = NEXT_WRITE.with(|next| next.borrow().is_some());
                     retry = retry_local_write(failures, newer_waiting);
                 }
+                let committed = SESSION.with(|session| {
+                    let mut session = session.borrow_mut();
+                    let session = session.as_mut()?;
+                    if result.is_ok() {
+                        session.stored = session.stored.max(counter);
+                        session.committed = Some(counter);
+                        // The change this write carried can go to OtterTube now.
+                        return unacknowledged(session).filter(|(sent, _)| *sent == counter);
+                    }
+                    None
+                });
+                if let Some((counter, text)) = committed {
+                    send_checkpoint(counter, text);
+                }
                 SESSION.with(|session| {
                     if let Some(session) = session.borrow_mut().as_mut() {
                         match &result {
-                            Ok(()) => session.stored = session.stored.max(counter),
+                            Ok(()) => {}
                             Err(_) if retry => {}
                             // Only the newest change's failure matters: a
                             // newer one carries newer files and is written anyway.
@@ -957,6 +1038,24 @@ mod link {
                         session.host_saves = false;
                         None
                     }
+                    // OtterTube holds a save another window made since this page's `init`.
+                    "stale" => {
+                        // This tab's newer counter is already committed here:
+                        // let it go, so a reload takes OtterTube's save
+                        // instead of sending this copy over it.
+                        if let (Some(scope), Some(counter)) =
+                            (session.scope.clone(), session.committed)
+                        {
+                            spawn_local(async move {
+                                if let Err(error) = save_store::release_scope(&scope, counter).await
+                                {
+                                    warn(&format!("the local copy could not be let go ({error})"));
+                                }
+                            });
+                        }
+                        enter_conflict(session);
+                        None
+                    }
                     _ => None,
                 }
             });
@@ -976,10 +1075,33 @@ mod link {
         });
     }
 
-    /// The newest text, if OtterTube takes saves and has not acknowledged it.
+    /// The newest text, if OtterTube takes saves, it is committed locally and
+    /// OtterTube has not acknowledged it.
     fn unacknowledged(session: &Session) -> Option<(u64, String)> {
         let (counter, text) = session.latest.as_ref()?;
-        (session.host_saves && *counter > session.acknowledged).then(|| (*counter, text.clone()))
+        (session.host_saves
+            && session.committed == Some(*counter)
+            && *counter > session.acknowledged)
+            .then(|| (*counter, text.clone()))
+    }
+
+    /// Another window of the same child and game saved since this page read
+    /// the copy. Keep nothing more and send nothing more, so the newer save
+    /// stays as it is, and ask the child to reload, which reads it.
+    fn enter_conflict(session: &mut Session) {
+        if !session.conflict {
+            warn(
+                "another window saved this game since this page started; nothing more is kept here",
+            );
+        }
+        session.conflict = true;
+        session.frozen = true;
+        session.host_saves = false;
+        session.latest = None;
+        if let Some(signal) = CONFLICT.with(|slot| slot.get()) {
+            // Set after the current borrow of SESSION, from the event loop.
+            spawn_local(async move { signal.set(true) });
+        }
     }
 
     /// The page is going away without notice. Hand OtterTube the newest text
@@ -1026,9 +1148,12 @@ mod link {
         // One deadline for the scan, the local commit and OtterTube's answer.
         let deadline = js_sys::Date::now() + LEAVE_WAIT_MS;
         if let Some(scanner) = SCANNER.with(|slot| slot.borrow().clone()) {
-            // No machine yet, or no answer in time: nothing new is known, and
-            // the list the page already has is not sent in its place.
-            if let Some(files) = scanner(deadline).await {
+            // No machine yet, no answer in time, or the scan failed: nothing
+            // new is known, and the list the page already has is not sent in
+            // its place.
+            let scanned = scanner(deadline).await;
+            note_exit_scan(scanned.is_some());
+            if let Some(files) = scanned {
                 on_save_files(&files);
             }
         }
@@ -1036,6 +1161,7 @@ mod link {
             let settled = SESSION.with(|session| {
                 session.borrow().as_ref().is_none_or(|session| {
                     session.scope.is_none()
+                        || session.frozen
                         || (session.stored >= session.counter && unacknowledged(session).is_none())
                 })
             });
@@ -1072,6 +1198,8 @@ mod link {
         let state = RwSignal::new(LinkState::Connecting);
         let leaving = RwSignal::new(false);
         LEAVING.with(|slot| slot.set(Some(leaving)));
+        let conflict = RwSignal::new(false);
+        CONFLICT.with(|slot| slot.set(Some(conflict)));
         let help_open = RwSignal::new(false);
         let signals = crate::ottertube_play::Signals {
             busy: RwSignal::new(None),
@@ -1186,6 +1314,23 @@ mod link {
                     }.into_any(),
                     _ => view! { <main class="ottertube-plain"><p>"Starting\u{2026}"</p></main> }.into_any(),
                 }}
+                // Another window saved this game: this one keeps nothing more. Reloading
+                // starts it again from that save. Above everything but "Saving...".
+                <Show when=move || conflict.get()>
+                    <div class="kiosk-help" role="alertdialog" aria-label="Saved in another window"
+                        data-kiosk-conflict="true">
+                        <div class="kiosk-help__card">
+                            <h2>"Saved in another window"</h2>
+                            <p>"This game was saved in another window. Reload to keep playing from there."</p>
+                            <button type="button" class="kiosk-button kiosk-button--close" data-kiosk-reload="true"
+                                on:click=move |_| {
+                                    if let Some(window) = web_sys::window() {
+                                        let _ = window.location().reload();
+                                    }
+                                }>"Reload"</button>
+                        </div>
+                    </div>
+                </Show>
                 <Show when=move || leaving.get()>
                     <div class="ottertube-saving" role="status">"Saving\u{2026}"</div>
                 </Show>

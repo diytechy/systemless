@@ -43,7 +43,8 @@ if (!link.hosts.includes(hostOrigin)) {
 }
 
 const GAME_ID = "clockwerx-personal-10";
-const SUBJECT = { a: "a".repeat(32), b: "b".repeat(32), c: "c".repeat(32), d: "d".repeat(32), e: "e".repeat(32) };
+const SUBJECT = { a: "a".repeat(32), b: "b".repeat(32), c: "c".repeat(32), d: "d".repeat(32), e: "e".repeat(32),
+  f: "f".repeat(32), g: "0".repeat(32), h: "1".repeat(32) };
 const scopeOf = (subject) => `${GAME_ID}@${subject}`;
 // ClockWerx's 640x480 screen. The New game screen follows the title by itself (the launch script).
 const AWAY = [30, 300];
@@ -519,6 +520,85 @@ try {
         !!left && same(order, ["checkpoint", "exit"]) && report[name].waitedMs < 3600 && (mode !== "paused-slow" || report[name].waitedMs >= 1200), report[name]);
     });
   }
+
+  // ---------- Exit when the machine's scan fails: that is not a finished scan (WI-411) ----------
+  await part("exit scan error", async () => {
+    const who = SUBJECT.f;
+    await first.play(who, { gameQuery: "?systemless-test-scan=paused-error" });
+    await first.click(EASY);
+    await sleep(1000);
+    await first.click(PLAY);
+    await sleep(4000);
+    const clicked = Date.now();
+    await first.game(`document.querySelector("[data-kiosk-exit]").click()`);
+    const left = await waitFor("exit", async () => (await first.events()).find((event) => event.type === "exit"), 8000, 50).catch(() => null);
+    const scan = await first.game(`document.querySelector(".app--ottertube")?.dataset.saveExitScan ?? null`).catch(() => null);
+    report["exit scan error"] = { scan, waitedMs: left ? left.at - clicked : null, held: await first.held(who),
+      order: (await first.events()).filter((event) => ["checkpoint", "exit"].includes(event.type)).map((event) => event.type) };
+    check("exit scan error: the failed scan is read as not scanned", scan === "not-scanned", report["exit scan error"]);
+    check("exit scan error: nothing is sent in its place, and the page still leaves inside the 3 s limit",
+      !!left && same(report["exit scan error"].order, ["exit"]) && report["exit scan error"].held === null && report["exit scan error"].waitedMs < 3600,
+      report["exit scan error"]);
+  });
+
+  // ---------- another tab saved since this one read: this tab stops and asks for a reload (WI-411) ----------
+  await part("two tabs", async () => {
+    const who = SUBJECT.g;
+    const scope = scopeOf(who);
+    await first.play(who);
+    await first.click(EASY);
+    await sleep(1000);
+    await first.click(PLAY);
+    const mine = await waitFor("this tab's save", async () => {
+      const state = await first.saveState();
+      return state.counter > 0 && state.acknowledged === state.counter && state.stored === state.counter ? state : null;
+    }, 30_000);
+    // What another tab's commit leaves: a newer counter for the scope, in this origin's store.
+    const theirs = mine.counter + 1_000_000;
+    await first.game(`new Promise((done, fail) => {
+      const open = indexedDB.open("systemless-save-files");
+      open.onerror = () => fail(new Error("indexedDB"));
+      open.onsuccess = () => {
+        const tx = open.result.transaction("files", "readwrite");
+        tx.objectStore("files").put(${JSON.stringify(JSON.stringify({ ottertube_counter: theirs }))},
+          ${JSON.stringify(`ottertube-counter|${scope}`)}.replace("|", "\\u0000"));
+        tx.oncomplete = () => { open.result.close(); done(true); };
+        tx.onerror = () => fail(new Error("put"));
+      };
+    })`);
+    const heldBefore = await first.held(who);
+    const sentBefore = (await first.events()).filter((event) => event.type === "checkpoint").length;
+    await first.click(MEDIUM);
+    await sleep(1000);
+    await first.click(PLAY);
+    const conflict = await waitFor("the conflict", () => first.game(`document.querySelector(".app--ottertube")?.dataset.saveConflict === "on"`), 30_000).catch(() => false);
+    await sleep(3000);
+    const dialog = await first.game(`document.querySelector("[data-kiosk-conflict]")?.innerText ?? null`).catch(() => null);
+    await first.clip(null, "g-two-tabs-conflict.png");
+    const sentAfter = (await first.events()).filter((event) => event.type === "checkpoint").length;
+    report["two tabs"] = { mine: mine.counter, theirs, conflict, dialog, stored: await first.storedCounter(scope), sentBefore, sentAfter };
+    check("two tabs: a change made after another tab saved is not written over that save",
+      conflict && report["two tabs"].stored === theirs, report["two tabs"]);
+    check("two tabs: nothing more is sent to OtterTube, and what it holds is unchanged",
+      sentAfter === sentBefore && same(await first.held(who), heldBefore), report["two tabs"]);
+    check("two tabs: the child is told, in plain words, to reload", /another window/.test(dialog ?? "") && /Reload/.test(dialog ?? ""), dialog);
+  });
+
+  // ---------- OtterTube answers `failed: stale`: another tab saved there first (WI-411) ----------
+  await part("host stale", async () => {
+    const who = SUBJECT.h;
+    await first.play(who, { query: "&refuse=stale:1" });
+    await first.click(EASY);
+    await sleep(1000);
+    await first.click(PLAY);
+    const conflict = await waitFor("the conflict", () => first.game(`document.querySelector(".app--ottertube")?.dataset.saveConflict === "on"`), 30_000).catch(() => false);
+    await sleep(4000);
+    const checkpoints = (await first.events()).filter((event) => event.type === "checkpoint");
+    report["host stale"] = { conflict, checkpoints: checkpoints.map((event) => event.reason ?? "kept"), held: await first.held(who) };
+    check("host stale: the page stops at OtterTube's `stale` and sends nothing after it",
+      conflict && same(report["host stale"].checkpoints, ["stale"]) && report["host stale"].held === null, report["host stale"]);
+    check("host stale: the child is asked to reload", !!(await first.game(`document.querySelector("[data-kiosk-reload]")`).catch(() => null)));
+  });
 
   // ---------- kiosk: Exit, and a page that is not inside OtterTube ----------
   await first.play(SUBJECT.a);

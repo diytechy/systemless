@@ -316,19 +316,61 @@ async fn delete_save_file_inner(game_id: &str, path: &str) -> Result<(), String>
     completion.wait().await
 }
 
+/// Why `write_scope` stored nothing.
+#[cfg(feature = "ottertube")]
+#[derive(Debug, PartialEq)]
+pub enum ScopeWriteError {
+    /// The scope no longer holds the counter this page expected: another
+    /// window of the same child and game has saved since. Nothing was written.
+    Stale,
+    Failed(String),
+}
+
+#[cfg(feature = "ottertube")]
+impl std::fmt::Display for ScopeWriteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Stale => f.write_str("another window saved this game since"),
+            Self::Failed(error) => f.write_str(error),
+        }
+    }
+}
+
+#[cfg(feature = "ottertube")]
+impl From<String> for ScopeWriteError {
+    fn from(error: String) -> Self {
+        Self::Failed(error)
+    }
+}
+
 /// Replace every stored file of `game_id` with `files` and record `counter`
 /// beside them, all in one transaction: the counter is never committed
 /// without the files it belongs to, nor the files without it. The next boot
 /// under that id loads exactly these. Other ids are untouched.
+///
+/// Only over `expected`, the counter this page last read or committed for
+/// the scope (`None`: none was committed). The check and the write are one
+/// readwrite transaction, which IndexedDB runs alone against the store for
+/// every tab of the origin, so two tabs of one child and game cannot both
+/// write over the same counter: the second gets `Stale` and writes nothing.
 #[cfg(feature = "ottertube")]
 pub async fn write_scope(
     game_id: &str,
     files: &[VfsFileSnapshot],
     counter: u64,
-) -> Result<(), String> {
+    expected: Option<u64>,
+) -> Result<(), ScopeWriteError> {
     let db = open_db().await?;
     let store = object_store(&db, IdbTransactionMode::Readwrite)?;
     let completion = TransactionCompletion::new(store.transaction());
+    let held = store
+        .get(&JsValue::from_str(&scope_counter_key(game_id)))
+        .map_err(js_error_string)?;
+    let held = await_idb_request(&held).await?;
+    if !scope_holds(held.as_string().as_deref(), expected) {
+        completion.wait().await?;
+        return Err(ScopeWriteError::Stale);
+    }
     let keys = await_idb_request(&store.get_all_keys().map_err(js_error_string)?).await?;
     let keys: Array = keys
         .dyn_into()
@@ -355,7 +397,32 @@ pub async fn write_scope(
             &JsValue::from_str(&scope_counter_key(game_id)),
         )
         .map_err(js_error_string)?;
+    Ok(completion.wait().await?)
+}
+
+/// Let go of a scope's local copy when OtterTube holds a newer save from
+/// another window: its counter record is removed, so the next visit takes
+/// OtterTube's save (`read_scope_state` reads no copy) and does not send this
+/// one over it. Only while the record still holds `counter`: a newer commit by
+/// another tab stays as it is. The files stay until that save replaces them.
+#[cfg(feature = "ottertube")]
+pub async fn release_scope(game_id: &str, counter: u64) -> Result<(), String> {
+    let db = open_db().await?;
+    let store = object_store(&db, IdbTransactionMode::Readwrite)?;
+    let completion = TransactionCompletion::new(store.transaction());
+    let key = JsValue::from_str(&scope_counter_key(game_id));
+    let held = await_idb_request(&store.get(&key).map_err(js_error_string)?).await?;
+    if scope_holds(held.as_string().as_deref(), Some(counter)) {
+        store.delete(&key).map_err(js_error_string)?;
+    }
     completion.wait().await
+}
+
+/// Does the stored counter record (absent: `None`) hold the counter a page
+/// expects? A record no reader would take counts as none, as `read_scope_state` does.
+#[cfg_attr(not(any(feature = "ottertube", test)), allow(dead_code))]
+fn scope_holds(record: Option<&str>, expected: Option<u64>) -> bool {
+    record.and_then(parse_scope_counter) == expected
 }
 
 /// The counter committed with the files of `game_id` and how many files that
@@ -919,6 +986,24 @@ mod tests {
         set_boot_patches(vec![patch.clone()]);
         assert_eq!(take_boot_patches(), vec![patch]);
         assert!(take_boot_patches().is_empty(), "taken once");
+    }
+
+    #[test]
+    fn a_scope_is_written_only_over_the_counter_the_page_expects() {
+        let held = scope_counter_record(1_800_000_000_123);
+        assert!(
+            scope_holds(None, None),
+            "nothing committed, nothing expected"
+        );
+        assert!(scope_holds(Some(&held), Some(1_800_000_000_123)));
+        // Another window committed first, or the page expected a copy that is gone.
+        assert!(!scope_holds(Some(&held), Some(1_800_000_000_100)));
+        assert!(!scope_holds(Some(&held), None));
+        assert!(!scope_holds(None, Some(1_800_000_000_123)));
+        assert!(
+            scope_holds(Some("not json"), None),
+            "an unreadable record is no counter"
+        );
     }
 
     #[test]

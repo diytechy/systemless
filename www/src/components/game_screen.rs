@@ -357,18 +357,28 @@ async fn scan_save_files(
             if delay > 0.0 {
                 set_js_property(&message, "delayMs", &JsValue::from_f64(delay));
             }
+            if crate::ottertube::test_scan_fails() {
+                set_js_property(&message, "failForTest", &JsValue::TRUE);
+            }
             let request = runtime.begin_save_request(&message).ok()?;
             if runtime.post(&message).is_err() {
                 runtime.pending_save_requests.borrow_mut().remove(&request);
                 return None;
             }
-            // The reply updates `save_files` and clears the request.
+            // The reply updates `save_files` and clears the request. An error
+            // reply clears it too, and marks it failed.
             while runtime.pending_save_requests.borrow().contains(&request) {
                 if js_sys::Date::now() >= deadline_ms {
                     runtime.pending_save_requests.borrow_mut().remove(&request);
                     return None;
                 }
                 crate::ottertube::wait_ms(15.0).await;
+            }
+            // The scan failed, or the worker stopped (which clears every
+            // request): the list the page has is not what the machine holds.
+            let failed = runtime.failed_save_requests.borrow_mut().remove(&request);
+            if failed || runtime.failed.get() {
+                return None;
             }
             Some(save_files.get_untracked())
         }
@@ -2533,6 +2543,9 @@ struct WorkerRuntime {
     status: RwSignal<String>,
     next_save_request: Cell<u32>,
     pending_save_requests: Rc<RefCell<std::collections::BTreeSet<u32>>>,
+    /// Requests the worker answered with an error, until their caller looks.
+    #[cfg_attr(not(feature = "ottertube"), allow(dead_code))]
+    failed_save_requests: Rc<RefCell<std::collections::BTreeSet<u32>>>,
     listeners: InputListeners,
     render_loop: Rc<RefCell<Option<BrowserRenderLoop>>>,
     presenter: RefCell<Option<Rc<RefCell<CanvasFrame>>>>,
@@ -2816,6 +2829,9 @@ async fn boot_catalogue_worker(
     let worker_for_message = worker.clone();
     let pending_save_requests = Rc::new(RefCell::new(std::collections::BTreeSet::new()));
     let pending_saves_for_message = pending_save_requests.clone();
+    let failed_save_requests = Rc::new(RefCell::new(std::collections::BTreeSet::new()));
+    #[cfg(feature = "ottertube")]
+    let failed_saves_for_message = failed_save_requests.clone();
     let save_version = Cell::new(
         js_string_property(&ready, "saveFilesVersion")
             .and_then(|version| version.parse::<u64>().ok())
@@ -2857,6 +2873,13 @@ async fn boot_catalogue_worker(
                 .remove(&(request as u32));
         }
         if js_string_property(&data, "type").as_deref() == Some("error") {
+            // Only the scan at Exit asks; a request nobody waits on is not kept.
+            #[cfg(feature = "ottertube")]
+            if let Some(request) = js_number_property(&data, "requestId") {
+                if js_string_property(&data, "operation").as_deref() == Some("scanSaves") {
+                    failed_saves_for_message.borrow_mut().insert(request as u32);
+                }
+            }
             let message = js_string_property(&data, "message")
                 .unwrap_or_else(|| "Unknown worker error".into());
             let _ = status.try_set(format!("Runtime worker: {message}"));
@@ -3051,6 +3074,7 @@ async fn boot_catalogue_worker(
         status,
         next_save_request: Cell::new(0),
         pending_save_requests,
+        failed_save_requests,
         listeners: input_listeners,
         render_loop,
         presenter: RefCell::new(None),

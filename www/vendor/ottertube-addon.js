@@ -35,7 +35,7 @@
   var SUBJECT_RE = /^[0-9a-f]{32}$/;
   /** https, or http for a local app (see the header): the scheme and authority, nothing after. */
   var ORIGIN_RE = /^https?:\/\/[^/?#\s*]+$/;
-  var REASONS = ['rate', 'size', 'invalid', 'seq', 'mode', 'no-user', 'full', 'storage'];
+  var REASONS = ['rate', 'size', 'invalid', 'seq', 'mode', 'no-user', 'full', 'storage', 'stale'];
 
   function isPlain(v) { return typeof v === 'object' && v !== null && !Array.isArray(v); }
   function isSeq(v) { return typeof v === 'number' && Math.floor(v) === v && v >= 0 && v <= Number.MAX_SAFE_INTEGER; }

@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 GAMES=('koji','clockwerx','delirium')
 # The OtterTube add-on bundle (Cargo feature `ottertube`): these three and no others.
 OTTERTUBE_SLUGS=('clockwerx','delirium','blobbo')
-ORIGIN=re.compile(r'(https?)://([a-z0-9.\-]+|\[[0-9a-f:]+\])(?::([0-9]{1,5}))?\Z')
+ORIGIN=re.compile(r'(https?)://([a-z0-9.\-]+|\[[0-9a-f:.]+\])(?::([0-9]{1,5}))?\Z')
 NUMERIC_LABEL=re.compile(r'(?:[0-9]+|0x[0-9a-f]*)\Z')
 DOTTED_QUAD=re.compile(r'(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\Z')
 

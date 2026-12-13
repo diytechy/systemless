@@ -152,7 +152,7 @@ class OtterTubeBundleTests(unittest.TestCase):
                       ['https://*.example'],['ftp://ottertube.example'],['https://ottertube.example:0'],
                       ['https://ottertube.example:70000'],['https://user@ottertube.example'],['https://otter tube.example'],[None],
                       # Not an IPv6 address; IPv4 spellings a browser would rewrite are refused, not guessed at.
-                      ['http://[2001:db8::1::2]'],['http://[:]'],['http://127.000.000.001'],['http://0x7f.1'],
+                      ['http://[2001:db8::1::2]'],['http://[:]'],['http://[192.0.2.1]'],['http://[::ffff:192.0.2.256]'],['http://127.000.000.001'],['http://0x7f.1'],
                       ['http://127.1'],['http://192.0.2.256']):
             with self.assertRaisesRegex(ValueError,'origins in full'):
                 package(self.dist,self.manifest,self.media,hosts)
@@ -172,6 +172,9 @@ class OtterTubeBundleTests(unittest.TestCase):
         self.assertEqual(normalise_origin('http://[2001:db8:0:1:1:1:1:1]'),'http://[2001:db8:0:1:1:1:1:1]')
         self.assertEqual(normalise_origin('http://[0:0:0:0:0:0:0:1]'),'http://[::1]')
         self.assertEqual(normalise_origin('http://[::ffff:c000:0280]'),'http://[::ffff:c000:280]')
+        # A dotted IPv4 tail is accepted and written in hex, as a browser writes it.
+        self.assertEqual(normalise_origin('http://[::ffff:192.0.2.128]:8098'),'http://[::ffff:c000:280]:8098')
+        self.assertEqual(normalise_origin('http://[2001:db8::192.0.2.1]'),'http://[2001:db8::c000:201]')
         self.assertEqual(normalise_origin('http://[::]:8098'),'http://[::]:8098')
         self.assertEqual(normalise_origin('https://ottertube1.example'),'https://ottertube1.example')
         package(self.dist,self.manifest,self.media,['HTTPS://OtterTube.Example:443','https://ottertube.example','http://127.0.0.1:8098'])

@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -15,6 +15,8 @@ const SAVE_SCAN_FRAME_INTERVAL: u8 = 30;
 const METADATA_FILE: &str = "metadata.json";
 const DATA_FORK_FILE: &str = "data.fork";
 const RESOURCE_FORK_FILE: &str = "resource.fork";
+/// The metadata while it is still being written (see `save_write_steps`).
+const METADATA_PARTIAL_FILE: &str = "metadata.json.partial";
 
 #[derive(Debug)]
 pub struct DesktopSaveStore {
@@ -384,24 +386,12 @@ impl DesktopSaveStore {
     }
 
     fn persist_save_file(&self, file: &VfsFileSnapshot) -> io::Result<()> {
-        let dir = self.save_dir_for_vfs_path(&file.path);
-        fs::create_dir_all(&dir)?;
-        fs::write(dir.join(DATA_FORK_FILE), &file.data_fork)?;
-        fs::write(dir.join(RESOURCE_FORK_FILE), &file.resource_fork)?;
-
-        let metadata = StoredSaveMetadata {
-            version: 1,
-            path: file.path.clone(),
-            file_type: file.file_type,
-            creator: file.creator,
-            finder_flags: file.finder_flags,
-            created_date: file.created_date,
-            modified_date: file.modified_date,
-        };
-        let metadata = serde_json::to_vec_pretty(&metadata)
-            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
-        fs::write(dir.join(METADATA_FILE), metadata)?;
-        Ok(())
+        write_save_dir(
+            &self.save_dir_for_vfs_path(&file.path),
+            &file.data_fork,
+            &file.resource_fork,
+            &save_metadata_bytes(file)?,
+        )
     }
 
     fn delete_save_file(&self, path: &str) -> io::Result<()> {
@@ -463,6 +453,113 @@ impl DesktopSaveStore {
             }
         }
     }
+}
+
+fn save_metadata_bytes(file: &VfsFileSnapshot) -> io::Result<Vec<u8>> {
+    let metadata = StoredSaveMetadata {
+        version: 1,
+        path: file.path.clone(),
+        file_type: file.file_type,
+        creator: file.creator,
+        finder_flags: file.finder_flags,
+        created_date: file.created_date,
+        modified_date: file.modified_date,
+    };
+    serde_json::to_vec_pretty(&metadata).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+}
+
+/// `name` staged beside its live file while a save is replaced.
+fn staged(name: &str) -> String {
+    format!("{name}.new")
+}
+
+/// One step of replacing a save's files; see `save_write_steps`.
+enum SaveWriteStep<'a> {
+    /// Write these bytes to the named file and flush them to disk.
+    Write(String, &'a [u8]),
+    /// Rename the first file over the second.
+    Rename(String, String),
+}
+
+/// The steps that replace one save (both forks and its metadata), in order,
+/// so that a reader finds the old set or the new one, never a mix, wherever
+/// the write stops: a full disk, a crash or a power cut. Every part is first
+/// written to a staged file and flushed. Renaming the finished metadata to
+/// `metadata.json.new` (the fourth step) commits the set: before it a reader
+/// ignores the staged parts, from it on a reader takes the staged parts in
+/// preference to the live ones (`read_saved_file`). The renames into place
+/// that follow, metadata last, only tidy up, and the next write finishes
+/// them if they were cut short (`settle_save_dir`).
+fn save_write_steps<'a>(
+    data_fork: &'a [u8],
+    resource_fork: &'a [u8],
+    metadata: &'a [u8],
+) -> [SaveWriteStep<'a>; 7] {
+    use SaveWriteStep::{Rename, Write};
+    [
+        Write(staged(DATA_FORK_FILE), data_fork),
+        Write(staged(RESOURCE_FORK_FILE), resource_fork),
+        Write(METADATA_PARTIAL_FILE.into(), metadata),
+        Rename(METADATA_PARTIAL_FILE.into(), staged(METADATA_FILE)),
+        Rename(staged(DATA_FORK_FILE), DATA_FORK_FILE.into()),
+        Rename(staged(RESOURCE_FORK_FILE), RESOURCE_FORK_FILE.into()),
+        Rename(staged(METADATA_FILE), METADATA_FILE.into()),
+    ]
+}
+
+fn apply_save_write_step(dir: &Path, step: &SaveWriteStep) -> io::Result<()> {
+    match step {
+        SaveWriteStep::Write(name, bytes) => {
+            let mut file = fs::File::create(dir.join(name))?;
+            file.write_all(bytes)?;
+            file.sync_all()
+        }
+        SaveWriteStep::Rename(from, to) => {
+            fs::rename(dir.join(from), dir.join(to))?;
+            sync_dir(dir);
+            Ok(())
+        }
+    }
+}
+
+fn write_save_dir(dir: &Path, data_fork: &[u8], resource_fork: &[u8], metadata: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    settle_save_dir(dir)?;
+    for step in save_write_steps(data_fork, resource_fork, metadata) {
+        apply_save_write_step(dir, &step)?;
+    }
+    Ok(())
+}
+
+/// Leave one set in a directory where a write stopped part way: finish a
+/// committed write (its staged parts renamed into place, metadata last), and
+/// drop whatever is left of one that was not committed.
+fn settle_save_dir(dir: &Path) -> io::Result<()> {
+    let ignore_missing = |result: io::Result<()>| match result {
+        Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
+        _ => Ok(()),
+    };
+    if dir.join(staged(METADATA_FILE)).is_file() {
+        for name in [DATA_FORK_FILE, RESOURCE_FORK_FILE, METADATA_FILE] {
+            ignore_missing(fs::rename(dir.join(staged(name)), dir.join(name)))?;
+        }
+        sync_dir(dir);
+    }
+    for name in [staged(DATA_FORK_FILE), staged(RESOURCE_FORK_FILE), METADATA_PARTIAL_FILE.into()] {
+        ignore_missing(fs::remove_file(dir.join(name)))?;
+    }
+    Ok(())
+}
+
+/// Make the directory's renames durable where the platform allows it. Windows
+/// cannot open a directory as a file, and NTFS journals the rename itself.
+fn sync_dir(dir: &Path) {
+    #[cfg(unix)]
+    if let Ok(dir) = fs::File::open(dir) {
+        let _ = dir.sync_all();
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
 }
 
 fn reset_preferences_in_root(root: &Path) -> io::Result<usize> {
@@ -823,6 +920,8 @@ fn load_saved_files_matching(
 }
 
 fn collect_metadata_files(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
+    let committed = staged(METADATA_FILE);
+    let mut metadata = None;
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -830,9 +929,13 @@ fn collect_metadata_files(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> 
         if file_type.is_dir() {
             collect_metadata_files(&path, out)?;
         } else if file_type.is_file() && entry.file_name() == OsStr::new(METADATA_FILE) {
-            out.push(path);
+            metadata.get_or_insert(path);
+        } else if file_type.is_file() && entry.file_name() == OsStr::new(&committed) {
+            // A committed write not yet moved into place: its set is the current one.
+            metadata = Some(path);
         }
     }
+    out.extend(metadata);
     Ok(())
 }
 
@@ -863,10 +966,19 @@ fn read_saved_file(
         )
     })?;
 
+    // Metadata from a committed write that was cut short: its staged forks
+    // that are not yet in place are the current ones (`save_write_steps`).
+    let committed = metadata_path.file_name() == Some(OsStr::new(&staged(METADATA_FILE)));
+    let read_fork = |name: &str| {
+        let part = dir.join(staged(name));
+        let path = if committed && part.is_file() { part } else { dir.join(name) };
+        read_fork_file(&path)
+    };
+
     Ok(VfsFileSnapshot {
         path: metadata.path,
-        data_fork: read_fork_file(&dir.join(DATA_FORK_FILE))?,
-        resource_fork: read_fork_file(&dir.join(RESOURCE_FORK_FILE))?,
+        data_fork: read_fork(DATA_FORK_FILE)?,
+        resource_fork: read_fork(RESOURCE_FORK_FILE)?,
         file_type: metadata.file_type,
         creator: metadata.creator,
         finder_flags: metadata.finder_flags,
@@ -1041,6 +1153,69 @@ mod tests {
 
         let loaded = load_saved_files_from_root(&root).unwrap();
         assert_eq!(loaded, vec![original]);
+    }
+
+    #[test]
+    fn an_update_stopped_at_any_step_leaves_the_old_set_or_the_new_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = DesktopSaveStore::at_root(temp.path().join("saves"), HashMap::new());
+        let old = snapshot("Game/Scores");
+        let new = VfsFileSnapshot {
+            data_fork: b"new data fork, longer than the old one".to_vec(),
+            resource_fork: b"new".to_vec(),
+            finder_flags: 0x0100,
+            modified_date: 789,
+            ..old.clone()
+        };
+        let newer = VfsFileSnapshot {
+            data_fork: b"newer".to_vec(),
+            modified_date: 999,
+            ..old.clone()
+        };
+        let new_metadata = save_metadata_bytes(&new).unwrap();
+        let newer_metadata = save_metadata_bytes(&newer).unwrap();
+        let steps = save_write_steps(&new.data_fork, &new.resource_fork, &new_metadata);
+        let newer_steps = save_write_steps(&newer.data_fork, &newer.resource_fork, &newer_metadata);
+        let dir = store.save_dir_for_vfs_path(&old.path);
+        for done in 0..=steps.len() {
+            for again in 0..=newer_steps.len() {
+                if store.root().exists() {
+                    fs::remove_dir_all(store.root()).unwrap();
+                }
+                store.persist_save_file(&old).unwrap();
+                for step in &steps[..done] {
+                    apply_save_write_step(&dir, step).unwrap();
+                }
+                // Committed by the fourth step: before it the old set, from it the new one.
+                let left = if done < 4 { &old } else { &new };
+                assert_eq!(
+                    load_saved_files_from_root(store.root()).unwrap(),
+                    vec![left.clone()],
+                    "stopped after {done} steps"
+                );
+                // The next write (write_save_dir) settles what was left first,
+                // then stops too, after `again` of its own steps.
+                settle_save_dir(&dir).unwrap();
+                for step in &newer_steps[..again] {
+                    apply_save_write_step(&dir, step).unwrap();
+                }
+                let expected = if again < 4 { left } else { &newer };
+                assert_eq!(
+                    load_saved_files_from_root(store.root()).unwrap(),
+                    vec![expected.clone()],
+                    "stopped after {done} steps, then after {again}"
+                );
+                // A write that runs to its end replaces the set whole and leaves nothing staged.
+                store.persist_save_file(&newer).unwrap();
+                assert_eq!(load_saved_files_from_root(store.root()).unwrap(), vec![newer.clone()]);
+                let mut names: Vec<_> = fs::read_dir(&dir)
+                    .unwrap()
+                    .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                    .collect();
+                names.sort();
+                assert_eq!(names, [DATA_FORK_FILE, METADATA_FILE, RESOURCE_FORK_FILE]);
+            }
+        }
     }
 
     #[test]

@@ -10,9 +10,9 @@
   "scope": "61 prepared routes. Historical captures provide triage evidence. Track A verification is recorded separately.",
   "qualification": "controllerVerified refers to the intended launch mode and end-to-end controller software. Physical hardware has a separate flag. Tier 3 includes plausible native candidates awaiting Track B.",
   "tierCounts": {
-    "1": 1,
+    "1": 0,
     "2": 8,
-    "3": 52
+    "3": 53
   },
   "controlArchetypes": {
     "A": "Arcade Digital",
@@ -26,13 +26,13 @@
       "id": "clockwerx-personal-10",
       "slug": "clockwerx",
       "title": "ClockWerx 1.0",
-      "tier": 1,
-      "controllerVerified": true,
+      "tier": 3,
+      "controllerVerified": false,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": true,
+      "defaultVisible": false,
       "controlArchetype": "A",
-      "launchMode": "html5",
+      "launchMode": null,
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
@@ -43,22 +43,12 @@
       },
       "coordinatorRow": 1,
       "coordinatorNativeResult": null,
-      "priorBrowserEvidence": "QA100 retained sweep previously matched all 100 port scenes.",
-      "disposition": "Default to HTML5. Complete the physical-controller and couch-distance display checks. Keep the emulated route as a future override for original saves.",
+      "priorBrowserEvidence": "The emulated route ran in Edge at the normal 25 MHz setting (2026-11-07 profile). No controller check of the emulated route is recorded.",
+      "disposition": "Emulated route: the original game under systemless. Qualify a controller on this route before showing it by default.",
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/clockwerx/report.md",
-        "docs/iterations/2026-11-07-library-coordinator/clockwerx-html5/final-comparison-review.md",
-        "docs/iterations/2026-11-13-clockwerx-completion/review.md"
-      ],
-      "launchRoute": "/clockwerx-html5/",
-      "controllerVerification": "edge-standard-gamepad-api-injected",
-      "trackAHtml5": {
-        "appModeFullscreen": true,
-        "levels": 100,
-        "passingBrowserChecks": 7,
-        "injectedGamepad": true,
-        "progressExportAndReload": true
-      }
+        "docs/iterations/2026-11-07-game-modernization/evidence/clockwerx-edge-25mhz.json"
+      ]
     },
     {
       "id": "koji-personal-204",

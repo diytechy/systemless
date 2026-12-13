@@ -49,7 +49,11 @@ def read_json(path):
 
 
 def html5_controls(path=HTML5_CONTROLS):
-    """The ClockWerx HTML5 bindings, or None where the HTML5 line is not checked out (dev, WI-359)."""
+    """The ClockWerx HTML5 bindings, or None where the HTML5 line is not checked out (dev, WI-359).
+
+    The HTML5 line lives in its own repository. The audit here lists ClockWerx on its emulated
+    route; the HTML5 route is exported only from an audit that lists it (--audit) together with
+    these bindings."""
     return read_json(path) if path.is_file() else None
 
 
@@ -222,10 +226,17 @@ def output_documents(audit, installed, additions, controls, html5_controls,
             launch_mode = "native"
         profile_path = native_profile
         launch_route = game.get("launchRoute", installed_row["route"])
+        tier = game["tier"]
+        controller_verified = game["controllerVerified"]
+        physical_verified = game["physicalControllerVerified"]
+        default_visible = game["defaultVisible"]
         if launch_mode == "html5" and html5_controls is None:
-            # Without the HTML5 bindings, advertise the emulated route rather than an unbound pilot.
+            # Without the HTML5 bindings, advertise the emulated route rather than an unbound
+            # pilot. The row's tier and controller evidence are the HTML5 route's, so the
+            # emulated route is listed unqualified and hidden, as the audit lists it on dev.
             launch_mode, launch_route = None, installed_row["route"]
-        if game_id == CLOCKWERX and html5_controls is not None:
+            tier, controller_verified, physical_verified, default_visible = 3, False, False, False
+        if game_id == CLOCKWERX and launch_mode == "html5":
             profile_path = "profiles/systemless-clockwerx-html5.json"
             documents[profile_path] = profile(
                 "clockwerx-html5", game["title"], "msedge.exe", "— HTML5 pilot",
@@ -236,10 +247,10 @@ def output_documents(audit, installed, additions, controls, html5_controls,
             "slug": slug,
             "title": game["title"],
             "platform": "Classic Mac (PPC)" if classic["architecture"] == "ppc" else "Classic Mac (68K)",
-            "tier": game["tier"],
-            "controllerVerified": game["controllerVerified"],
-            "physicalControllerVerified": game["physicalControllerVerified"],
-            "defaultVisible": game["controllerVerified"] and game["defaultVisible"],
+            "tier": tier,
+            "controllerVerified": controller_verified,
+            "physicalControllerVerified": physical_verified,
+            "defaultVisible": controller_verified and default_visible,
             "controlArchetype": game["controlArchetype"],
             "launchMode": launch_mode,
             "launchRoute": launch_route,

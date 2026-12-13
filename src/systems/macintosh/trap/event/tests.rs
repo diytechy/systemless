@@ -322,6 +322,28 @@ fn new_keydown_keeps_a_guest_autokey_that_repeats_a_message_already_taken() {
 }
 
 #[test]
+fn a_long_held_key_does_not_remember_every_repeat_the_guest_took() {
+    let (mut disp, mut cpu, mut bus) = setup();
+    disp.set_sent_open_app_event_for_test(true);
+    disp.push_key_down(0x00, b'a');
+    let (_, _, _, _, _, _, has_event) = disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0008);
+    assert!(has_event);
+    for _ in 0..300 {
+        let next_tick = disp.current_tick().wrapping_add(100);
+        disp.set_tick_count_for_test(&mut bus, next_tick);
+        disp.post_auto_key_if_due(bus.read_word(addr::SYS_EVT_MASK), 1);
+        let (what, _, _, _, _, _, has_event) =
+            disp.dequeue_toolbox_event(&mut cpu, &mut bus, 0x0020);
+        assert!(has_event && what == 5, "the guest takes each repeat");
+    }
+    assert!(
+        disp.generated_auto_keys.len() < 256,
+        "repeats the guest took are forgotten: {} remembered",
+        disp.generated_auto_keys.len()
+    );
+}
+
+#[test]
 fn modifier_press_keeps_a_queued_autokey() {
     // A modifier posts no keyDown of its own (it only changes the
     // modifiers of later events), so it does not supersede the auto-key.

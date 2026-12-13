@@ -440,13 +440,21 @@ impl super::TrapDispatcher {
             .advance_key_repeat(tick.wrapping_add(u32::from(rate_ticks)));
 
         let message = repeat.message();
-        // Forget generated auto-keys the guest has already taken.
-        self.generated_auto_keys.retain(|&(when, message)| {
-            self.event_queue.iter().any(|event| {
-                event.what == Self::AUTO_KEY_EVENT && event.when == when && event.message == message
-            })
-        });
-        self.generated_auto_keys.push((tick, message));
+        self.generated_auto_keys.insert((tick, message));
+        let remembered = self.generated_auto_keys.len();
+        if remembered >= 256 && remembered.is_power_of_two() {
+            // A key held a long time: forget the repeats the guest has taken.
+            // Checked each time the count doubles, so even a backlog the guest
+            // never drains costs one pass over the queue per doubling, not one
+            // per repeat.
+            let queued: std::collections::HashSet<(u32, u32)> = self
+                .event_queue
+                .iter()
+                .filter(|event| event.what == Self::AUTO_KEY_EVENT)
+                .map(|event| (event.when, event.message))
+                .collect();
+            self.generated_auto_keys.retain(|key| queued.contains(key));
+        }
         let modifiers = self.current_event_modifiers();
         self.event_queue.push_back(super::dispatch::QueuedEvent {
             what: Self::AUTO_KEY_EVENT,
@@ -469,8 +477,9 @@ impl super::TrapDispatcher {
     /// key already held never reach this (see `push_key_down_with_threshold`).
     /// Only auto-keys the key repeat queued are dropped, matched by tick and
     /// message: one the guest posted itself with `PostEvent` stays, unless it
-    /// was posted in the same tick with the same message as a generated one
-    /// still queued (the two event records are then identical).
+    /// carries the same tick and message as a generated one (posted in the
+    /// same tick as that repeat). The two event records are then identical,
+    /// and the queue keeps nothing that tells them apart.
     pub(super) fn drop_queued_auto_keys(&mut self) {
         let generated = std::mem::take(&mut self.generated_auto_keys);
         if generated.is_empty() {

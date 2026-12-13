@@ -1968,10 +1968,11 @@ pub struct TrapDispatcher {
     pub(crate) input_trace_log: Vec<String>,
     /// Queued events (mouseDown, mouseUp, etc.) to deliver via GetNextEvent
     pub(crate) event_queue: SharedProcessEventQueue,
-    /// Tick and message of each auto-key the key repeat has queued that is
-    /// still queued. A later press drops only these (`drop_queued_auto_keys`),
-    /// so an auto-key the guest posted itself with `PostEvent` stays queued.
-    pub(crate) generated_auto_keys: Vec<(u32, u32)>,
+    /// Tick and message of each auto-key the key repeat has queued since the
+    /// last key press. A later press drops only queued events that match one
+    /// (`drop_queued_auto_keys`), so an auto-key the guest posted itself with
+    /// `PostEvent` stays queued.
+    pub(crate) generated_auto_keys: std::collections::HashSet<(u32, u32)>,
     /// A mouseDown consumed by ModalDialog can return to the application
     /// before the physical release arrives. Keep ownership of that release
     /// even if the application disposes the dialog in the meantime.
@@ -4047,7 +4048,7 @@ impl TrapDispatcher {
             input_trace_enabled: false,
             input_trace_log: Vec::new(),
             event_queue: SharedProcessEventQueue::default(),
-            generated_auto_keys: Vec::new(),
+            generated_auto_keys: std::collections::HashSet::new(),
             pending_modal_dialog_mouse_up: false,
             pending_modal_dialog_mouse_down: None,
             flushed_update_events: VecDeque::new(),

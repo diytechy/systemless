@@ -6,6 +6,13 @@ import unittest
 
 from scripts import export_spectre_catalog as exporter
 
+# Synthetic HTML5 bindings: the ClockWerx HTML5 line, and its gamepad-bindings.json, stay off dev (WI-359).
+HTML5_BINDINGS = {
+    "swing": {"button": 0, "label": "Swing"},
+    "reverse": {"button": 1, "label": "Reverse"},
+    "pause": {"button": 5, "label": "Pause"},
+}
+
 
 class ExportSpectreCatalogTest(unittest.TestCase):
     def setUp(self):
@@ -27,10 +34,10 @@ class ExportSpectreCatalogTest(unittest.TestCase):
                 self.additions.append({"id": game_id, "slug": slug, "executable_path": f"Volume/{slug}"})
         self.installed = {"schema_version": 1, "entries": rows}
 
-    def render(self, legacy_title_match=False):
+    def render(self, legacy_title_match=False, html5=HTML5_BINDINGS):
         return exporter.output_documents(
             self.audit, self.installed, self.additions, exporter.native_controls(),
-            exporter.read_json(exporter.HTML5_CONTROLS), self.library, self.root / "systemless.exe",
+            html5, self.library, self.root / "systemless.exe",
             "http://127.0.0.1:8087", legacy_title_match,
         )
 
@@ -92,6 +99,15 @@ class ExportSpectreCatalogTest(unittest.TestCase):
             documents["profiles/systemless-clockwerx-html5.json"]["match"],
             {"processNames": [], "windowTitleContains": ["— HTML5 pilot"]},
         )
+
+    def test_missing_html5_bindings_fall_back_to_the_emulated_route(self):
+        self.assertIsNone(exporter.html5_controls(self.root / "absent.json"))
+        documents = self.render(html5=None)
+        clockwerx = {game["slug"]: game for game in documents["catalog.json"]["games"]}["clockwerx"]
+        self.assertIsNone(clockwerx["launchMode"])
+        self.assertEqual(clockwerx["launchRoute"], "/clockwerx/")
+        self.assertEqual(clockwerx["profile"], clockwerx["nativeProfile"])
+        self.assertNotIn("profiles/systemless-clockwerx-html5.json", documents)
 
     def test_generation_is_byte_deterministic_and_protects_source(self):
         documents = self.render()

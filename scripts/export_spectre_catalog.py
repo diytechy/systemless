@@ -48,6 +48,11 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def html5_controls(path=HTML5_CONTROLS):
+    """The ClockWerx HTML5 bindings, or None where the HTML5 line is not checked out (dev, WI-359)."""
+    return read_json(path) if path.is_file() else None
+
+
 def checked_button(index):
     if type(index) is not int or index in RESERVED or index not in BUTTONS:
         raise ValueError(f"invalid or reserved controller button {index!r}")
@@ -161,7 +166,7 @@ def output_documents(audit, installed, additions, controls, html5_controls,
         raise ValueError("missing controller data for a Batch 1 native game")
     html5_rows = [
         {"input": checked_button(row["button"]), "action": row["label"]}
-        for row in sorted(html5_controls.values(), key=lambda row: row["button"])
+        for row in sorted((html5_controls or {}).values(), key=lambda row: row["button"])
     ]
     if len({row["input"] for row in html5_rows}) != len(html5_rows):
         raise ValueError("duplicate HTML5 button")
@@ -216,7 +221,11 @@ def output_documents(audit, installed, additions, controls, html5_controls,
         if game.get("nativeQualificationBatch") == 1:
             launch_mode = "native"
         profile_path = native_profile
-        if game_id == CLOCKWERX:
+        launch_route = game.get("launchRoute", installed_row["route"])
+        if launch_mode == "html5" and html5_controls is None:
+            # Without the HTML5 bindings, advertise the emulated route rather than an unbound pilot.
+            launch_mode, launch_route = None, installed_row["route"]
+        if game_id == CLOCKWERX and html5_controls is not None:
             profile_path = "profiles/systemless-clockwerx-html5.json"
             documents[profile_path] = profile(
                 "clockwerx-html5", game["title"], "msedge.exe", "— HTML5 pilot",
@@ -233,7 +242,7 @@ def output_documents(audit, installed, additions, controls, html5_controls,
             "defaultVisible": game["controllerVerified"] and game["defaultVisible"],
             "controlArchetype": game["controlArchetype"],
             "launchMode": launch_mode,
-            "launchRoute": game.get("launchRoute", installed_row["route"]),
+            "launchRoute": launch_route,
             "nativeQualificationBatch": game.get("nativeQualificationBatch"),
             "gameConfig": config_path,
             "profile": profile_path,
@@ -296,7 +305,7 @@ def main():
         documents = output_documents(
             read_json(args.audit), read_json(installed),
             load_manifest(args.build_manifest, verify_assets=False),
-            native_controls(), read_json(HTML5_CONTROLS), library,
+            native_controls(), html5_controls(), library,
             args.runtime_exe.resolve(), args.web_server_url, args.legacy_title_match,
         )
         write_documents(documents, args.output, library, {path.resolve() for path in inputs})

@@ -52,7 +52,7 @@
   window.Worker = class extends NativeWorker {
     constructor(url, options) {
       super(url, options);
-      this.profileRuntime = new URL(url, location.href).pathname.endsWith('/emulator-worker.js');
+      this.profileRuntime = new URL(url, location.href).pathname.split('/').pop() === 'emulator-worker.js';
       this.profileRequests = [];
       if (this.profileRuntime) this.addEventListener('message', event => {
         const d = event.data;

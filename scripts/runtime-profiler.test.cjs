@@ -55,6 +55,7 @@ function workerFor(search,path='/emulator-worker.js') {
 }
 test('only opt-in runtime worker receives a supported test pacing override',()=>{
   for(const [search,path,expected] of [['?profile=1&profile_mhz=6','/emulator-worker.js',6],
+    ['?profile=1&profile_mhz=6','/releases/0123456789abcdef/emulator-worker.js?runtime=a.js',6],
     ['?profile=1&profile_mhz=6','/renderer-worker.js',25],['?profile_mhz=6','/emulator-worker.js',25],
     ['?profile=1&profile_mhz=7','/emulator-worker.js',25]]) {
     const worker=workerFor(search,path);

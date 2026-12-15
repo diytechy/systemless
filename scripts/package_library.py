@@ -1,11 +1,13 @@
 """Package an opt-in private library after Trunk completes; never publish it."""
 import argparse
+import hashlib
 import ipaddress
 import json
 import re
 import shutil
 from pathlib import Path
 from private_library_manifest import BUILTINS, load_manifest, sha256_file
+from release_urls import check as release_problems
 
 ROOT=Path(__file__).resolve().parents[1]
 GAMES=('koji','clockwerx','delirium')
@@ -60,6 +62,86 @@ def normalise_origin(origin):
         return scheme+'://'+host
     return scheme+'://'+host+':'+str(int(port))
 
+# A packaged OtterTube bundle keeps every file its page loads in releases/<id>/, <id> a hash of
+# those files' names and contents, so a page only ever loads its own release's files. The page
+# and the signed list stay at fixed URLs that the server always revalidates; a browser that has
+# cached a newer release's files can then go back to an older page and its own folder, which
+# is what makes a rollback safe after clients have loaded the newer one (HomeHub WI-416).
+RELEASES='releases'
+# What keeps a fixed URL: the page; the service worker, whose script URL is its registration
+# (the packaged one is a no-op the browser revalidates itself); files read by the server or the
+# launcher, never by the page; the licence; Cloudflare's header file; the signed list.
+FIXED_FILES=frozenset({'index.html','service-worker.js','private-library.json','ottertube-link.json',
+                       'LICENSE-systemless.txt','_headers','index.json','index.json.sig'})
+ASSET_BASE=re.compile(r'<meta name="systemless-asset-base" content="/'+RELEASES+r'/([0-9a-f]{16})/">')
+QUOTED_ROOT_PATH=re.compile(r'(["\'])/([^"\'\s?#]+)([?#][^"\']*)?\1')
+
+def _remove_empty_folders(top):
+    for folder in sorted((path for path in top.rglob('*') if path.is_dir()), key=lambda path: len(path.parts), reverse=True):
+        if not any(folder.iterdir()): folder.rmdir()
+
+def reopen_release(dist):
+    """Undo seal_release on a bundle packaged before, so packaging again starts from Trunk's layout."""
+    index=dist/'index.html'
+    html=index.read_text(encoding='utf-8')
+    match=ASSET_BASE.search(html)
+    releases=dist/RELEASES
+    folder=releases/match[1] if match else None
+    # Every refusal comes before the first move, so a refused run leaves the bundle as it was.
+    if releases.is_dir() and any(path.is_file() and folder not in path.parents for path in releases.rglob('*')):
+        raise ValueError('The bundle holds a release folder its page does not name: build it again with Trunk')
+    if match:
+        moving=[path for path in folder.rglob('*') if path.is_file()] if folder.is_dir() else []
+        for path in moving:
+            if (dist/path.relative_to(folder)).exists():
+                raise ValueError('Cannot unpack the packaged release: both it and the bundle hold '+path.relative_to(folder).as_posix())
+        for path in moving:
+            target=dist/path.relative_to(folder)
+            target.parent.mkdir(parents=True,exist_ok=True)
+            path.replace(target)
+        if folder.is_dir():
+            _remove_empty_folders(folder)
+            if not any(folder.iterdir()): folder.rmdir()
+        html=html.replace(match[0],'').replace('/'+RELEASES+'/'+match[1]+'/','/')
+        index.write_text(html,encoding='utf-8')
+        # The list must not name a folder that is gone, should this run stop before sealing again.
+        listing=dist/'private-library.json'
+        if listing.is_file():
+            metadata=json.loads(listing.read_text(encoding='utf-8'))
+            if metadata.pop('asset_base',None) is not None:
+                listing.write_text(json.dumps(metadata, indent=2)+'\n', encoding='utf-8')
+    if releases.is_dir():
+        _remove_empty_folders(releases)
+        if not any(releases.iterdir()): releases.rmdir()
+    return html
+
+def seal_release(dist, html):
+    """Move every file but FIXED_FILES into releases/<id>/ and point the page there; return (html, id)."""
+    files=sorted((path for path in dist.rglob('*') if path.is_file()), key=lambda path: path.relative_to(dist).as_posix())
+    moving=[path for path in files if path.relative_to(dist).as_posix() not in FIXED_FILES]
+    digest=hashlib.sha256()
+    for path in moving:
+        digest.update(path.relative_to(dist).as_posix().encode()+b'\0'+sha256_file(path).encode()+b'\n')
+    release=digest.hexdigest()[:16]
+    base='/'+RELEASES+'/'+release+'/'
+    moved={path.relative_to(dist).as_posix() for path in moving}
+    def rebase(match):
+        quote,path,suffix=match[1],match[2],match[3] or ''
+        return quote+base+path+suffix+quote if path in moved else match[0]
+    html=QUOTED_ROOT_PATH.sub(rebase,html)
+    # First in the head: the runtime reads it to find its own files (www/src/paths.rs).
+    html=html.replace('<head>','<head><meta name="systemless-asset-base" content="'+base+'">',1)
+    folder=dist/RELEASES/release
+    for path in moving:
+        target=folder/path.relative_to(dist)
+        target.parent.mkdir(parents=True,exist_ok=True)
+        path.replace(target)
+    for path in dist.iterdir():
+        if path.is_dir() and path.name != RELEASES:
+            _remove_empty_folders(path)
+            if not any(path.iterdir()): path.rmdir()
+    return html,release
+
 def package(dist, additions=None, media_directory=None, ottertube_hosts=None):
     dist=dist.resolve(strict=True)
     media_directory = Path(media_directory or ROOT/'www/private').resolve(strict=True)
@@ -73,8 +155,10 @@ def package(dist, additions=None, media_directory=None, ottertube_hosts=None):
         if sorted([row[0] for row in builtins]+[row['slug'] for row in rows]) != sorted(OTTERTUBE_SLUGS):
             raise ValueError('The OtterTube bundle holds exactly: '+', '.join(OTTERTUBE_SLUGS))
     index=dist/'index.html'
-    html=index.read_text(encoding='utf-8')
-    wasm=list(dist.glob('*_bg.wasm'))
+    # Check the build against the inputs before anything moves, so a refused run leaves a bundle
+    # packaged before exactly as it was.
+    sealed=ASSET_BASE.search(index.read_text(encoding='utf-8'))
+    wasm=list((dist/RELEASES/sealed[1] if sealed else dist).glob('*_bg.wasm'))
     if len(wasm)!=1:
         raise ValueError('Expected one Trunk WebAssembly bundle')
     binary=wasm[0].read_bytes()
@@ -92,6 +176,7 @@ def package(dist, additions=None, media_directory=None, ottertube_hosts=None):
         for slug, route, identity in BUILTINS:
             if (slug, route, identity) not in builtins and (identity.encode() in binary or ('/private/'+slug+'.img').encode() in binary):
                 raise ValueError('Build is not the slim OtterTube variant: it still holds '+identity)
+    html=reopen_release(dist)
     private=dist/'private';private.mkdir(exist_ok=True)
     for entry in entries:
         target = dist/entry['image_path']
@@ -99,9 +184,8 @@ def package(dist, additions=None, media_directory=None, ottertube_hosts=None):
             shutil.copy2(entry['source'], target)
         if sha256_file(target) != entry['image_sha256']:
             raise ValueError('Packaged media hash changed: '+entry['id'])
-    # Server/launcher consume these exact packaged routes, without source paths.
     public_entries = [{key: value for key, value in entry.items() if key != 'source'} for entry in entries]
-    (dist/'private-library.json').write_text(json.dumps({'schema_version':1, 'entries':public_entries}, indent=2)+'\n', encoding='utf-8')
+    metadata={'schema_version':1, 'entries':public_entries}
     for game in (OTTERTUBE_SLUGS if slim else GAMES):
         preview=media_directory/f'{game}-preview.png'
         if preview.is_file(): shutil.copy2(preview,private/preview.name)
@@ -142,10 +226,22 @@ def package(dist, additions=None, media_directory=None, ottertube_hosts=None):
             '</style><link rel="stylesheet" href="/ottertube-kiosk.css"><!-- /private-library -->',1)
         (dist/'ottertube-link.json').write_text(json.dumps({'schema_version':1,'hosts':ottertube_hosts,
             'frame_ancestors':"frame-ancestors "+' '.join(ottertube_hosts)},indent=2)+'\n',encoding='utf-8')
-    index.write_text(html,encoding='utf-8')
     (dist/'service-worker.js').write_text("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));\n",encoding='utf-8')
     (dist/'manifest.webmanifest').write_text(json.dumps({'name':'Macintosh Arcade','short_name':'Mac Games','start_url':'/','scope':'/','display':'standalone','theme_color':'#111111','background_color':'#111111'}),encoding='utf-8')
     shutil.copy2(ROOT/'LICENSE',dist/'LICENSE-systemless.txt')
+    if slim:
+        # The add-on is served by a cache that is not told about releases: give it release URLs.
+        html,release=seal_release(dist,html)
+        # Image paths stay the routes compiled into the wasm; the files are under asset_base.
+        metadata['asset_base']=RELEASES+'/'+release+'/'
+    index.write_text(html,encoding='utf-8')
+    # Server/launcher consume these exact packaged routes, without source paths.
+    (dist/'private-library.json').write_text(json.dumps(metadata, indent=2)+'\n', encoding='utf-8')
+    if slim:
+        # Walk what the packaged page and its files reference: nothing may name a file outside it.
+        problems=release_problems(dist)
+        if problems:
+            raise ValueError('The packaged page loads files outside its release folder:\n'+'\n'.join(problems))
     print('Private browser library ready:',dist,'entries:',len(entries))
 
 if __name__=='__main__':

@@ -2693,7 +2693,7 @@ async fn boot_catalogue_worker(
         .ok_or("runtime module is missing")?;
     let wasm_url = assets.get(1).as_string().ok_or("runtime wasm is missing")?;
     let runtime_id = module_url.rsplit('/').next().unwrap_or("current");
-    let worker_url = format!("/emulator-worker.js?runtime={runtime_id}");
+    let worker_url = format!("{}?runtime={runtime_id}", asset_path("/emulator-worker.js"));
     let worker = Worker::new(&worker_url).map_err(js_value_string)?;
     pending_worker.try_with_value(|slot| *slot.borrow_mut() = Some(worker.clone()));
     let generation = WORKER_GENERATION.with(|counter| {

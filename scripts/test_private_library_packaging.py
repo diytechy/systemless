@@ -7,6 +7,7 @@ from package_library import package
 from private_library_manifest import BUILTINS, sha256_file
 from serve_library import library_routes
 from select_library_bundle import select_bundle
+from test_release_urls import trunk_like_dist
 
 
 class PackagingTests(unittest.TestCase):
@@ -90,18 +91,15 @@ class OtterTubeBundleTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.dist = self.root/'dist'; self.dist.mkdir()
-        (self.dist/'index.html').write_text('<html><head></head><body></body></html>', encoding='utf-8')
+        # Laid out as Trunk lays out www/index.html: a slim bundle must load only its own release.
+        trunk_like_dist(self.dist)
         self.media = self.root/'media'; self.media.mkdir()
         for slug, _, _ in BUILTINS:
             (self.media/(slug+'.img')).write_bytes(b'synthetic image '+slug.encode())
         self.image = self.root/'blobbo-source.img'; self.image.write_bytes(b'synthetic blobbo')
         self.manifest=self.root/'additions.json'
         self.write_manifest('blobbo','blobbo-full-personal-101')
-        self.binary=self.dist/'synthetic_bg.wasm'
-        self.markers=['clockwerx-personal-10','/clockwerx/','/private/clockwerx.img',
-                      'delirium-personal-11','/delirium/','/private/delirium.img',
-                      'blobbo-full-personal-101','/blobbo/','/private/blobbo.img']
-        self.binary.write_bytes(b'\0asm'+b' '.join(value.encode() for value in self.markers))
+        self.binary=next(self.dist.glob('*_bg.wasm'))
 
     def write_manifest(self, slug, identity):
         row = dict(slug=slug,id=identity,title='Sample',summary='Synthetic test',
@@ -114,16 +112,17 @@ class OtterTubeBundleTests(unittest.TestCase):
         package(self.dist,self.manifest,self.media,self.HOSTS)
         metadata=json.loads((self.dist/'private-library.json').read_text())
         self.assertEqual([entry['route'] for entry in metadata['entries']],['/clockwerx/','/delirium/','/blobbo/'])
-        self.assertEqual(sorted(path.name for path in (self.dist/'private').iterdir()),
+        release=self.dist/metadata['asset_base']
+        self.assertEqual(sorted(path.name for path in (release/'private').iterdir()),
                          ['blobbo.img','clockwerx.img','delirium.img'])
         for entry in metadata['entries']:
-            self.assertEqual(sha256_file(self.dist/entry['image_path']),entry['image_sha256'])
+            self.assertEqual(sha256_file(release/entry['image_path']),entry['image_sha256'])
         html=(self.dist/'index.html').read_text(encoding='utf-8')
         self.assertIn('<meta name="systemless-ottertube-hosts" content="https://ottertube.example http://127.0.0.1:8098">',html)
         self.assertLess(html.index('/ottertube-addon.js'),html.index('/ottertube-link.js'))
-        self.assertTrue((self.dist/'ottertube-addon.js').is_file() and (self.dist/'ottertube-link.js').is_file())
-        self.assertTrue((self.dist/'ottertube-kiosk.css').is_file())
-        self.assertEqual(html.count('href="/ottertube-kiosk.css"'),1)
+        self.assertTrue((release/'ottertube-addon.js').is_file() and (release/'ottertube-link.js').is_file())
+        self.assertTrue((release/'ottertube-kiosk.css').is_file())
+        self.assertEqual(html.count('href="/'+metadata['asset_base']+'ottertube-kiosk.css"'),1)
         routes,policy=bundle_policy(self.dist)
         self.assertEqual(routes,{'/clockwerx','/delirium','/blobbo'})
         self.assertEqual(policy,'frame-ancestors https://ottertube.example http://127.0.0.1:8098')
@@ -187,7 +186,7 @@ class OtterTubeBundleTests(unittest.TestCase):
         from serve_ottertube_link import bundle_policy
         package(self.dist,self.manifest,self.media,self.HOSTS)
         metadata=json.loads((self.dist/'private-library.json').read_text())
-        (self.dist/'private/koji.img').write_bytes(b'x')
+        (self.dist/metadata['asset_base']/'private/koji.img').write_bytes(b'x')
         metadata['entries'].append(dict(id='koji-personal-204',route='/koji-the-frog/',image_path='private/koji.img',image_sha256='0'*64))
         (self.dist/'private-library.json').write_text(json.dumps(metadata))
         with self.assertRaisesRegex(ValueError,'Not the slim OtterTube bundle'):

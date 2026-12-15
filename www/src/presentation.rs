@@ -43,7 +43,13 @@ impl CanvasFrame {
                 })
             });
         if wants_wgpu || !requires_canvas_2d_presenter(&user_agent) {
-            if let Ok(handle) = crate::renderer_bridge::create_renderer(canvas, generation, owner) {
+            if let Ok(handle) = crate::renderer_bridge::create_renderer(
+                canvas,
+                generation,
+                owner,
+                &crate::paths::asset_path("/renderer-client.js"),
+                &crate::paths::asset_path("/renderer-worker.js"),
+            ) {
                 if !handle.is_null() {
                     return Some(Self::Offscreen(OffscreenFrame {
                         canvas: canvas.clone(),

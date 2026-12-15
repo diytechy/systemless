@@ -3,7 +3,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 #[wasm_bindgen(inline_js = r#"
-export function createSystemlessRenderer(canvas, generation, owner) {
+export function createSystemlessRenderer(canvas, generation, owner, clientPath, workerPath) {
   const renderer = new URLSearchParams(location.search).get('renderer');
   if (!['worker', 'wgpu'].includes(renderer)
       || typeof canvas.transferControlToOffscreen !== 'function'
@@ -12,8 +12,9 @@ export function createSystemlessRenderer(canvas, generation, owner) {
   const version = resources.find(url => /systemless[^/]*_bg\.wasm(?:\?|$)/.test(url)) || 'development';
   const wasmModule = resources.find(url => /systemless[^/]*\.js(?:\?|$)/.test(url))
     || [...(document.scripts || [])].map(script => script.src).find(url => /systemless[^/]*\.js(?:\?|$)/.test(url));
-  const moduleUrl = new URL('/renderer-client.js', location.href);
-  const workerUrl = new URL('/renderer-worker.js', location.href);
+  // The page's own files, from its release folder (paths::asset_path).
+  const moduleUrl = new URL(clientPath, location.href);
+  const workerUrl = new URL(workerPath, location.href);
   moduleUrl.searchParams.set('runtime', version);
   workerUrl.search = moduleUrl.search;
   const handle = { client: null, pending: null, error: null, disposed: false, timer: null };
@@ -81,6 +82,8 @@ extern "C" {
         canvas: &HtmlCanvasElement,
         generation: u32,
         owner: &JsValue,
+        client_path: &str,
+        worker_path: &str,
     ) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_name = paintSystemlessRenderer)]
     pub fn paint_renderer(

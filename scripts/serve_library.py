@@ -17,13 +17,17 @@ def library_routes(directory):
     metadata=json.loads(path.read_text(encoding='utf-8'))
     if metadata.get('schema_version') != 1 or not isinstance(metadata.get('entries'),list):
         raise ValueError('Invalid packaged library metadata')
+    # A sealed OtterTube bundle keeps its files in one release folder (package_library.seal_release).
+    base=metadata.get('asset_base','')
+    if base and not re.fullmatch(r'releases/[0-9a-f]{16}/',base):
+        raise ValueError('Invalid packaged release folder')
     routes=set()
     for entry in metadata['entries']:
         route=entry['route']
         if not re.fullmatch(r'/[a-z0-9]+(?:-[a-z0-9]+)*/',route) or route.rstrip('/') in routes:
             raise ValueError('Invalid/duplicate packaged route')
         image=entry['image_path']
-        if not re.fullmatch(r'private/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:img|kpk)',image) or not (Path(directory)/image).is_file():
+        if not re.fullmatch(r'private/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:img|kpk)',image) or not (Path(directory)/base/image).is_file():
             raise ValueError('Missing/invalid packaged media')
         routes.add(route.rstrip('/'))
     return routes

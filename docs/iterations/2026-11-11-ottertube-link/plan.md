@@ -346,3 +346,63 @@ key already held. The characterization test is flipped
 (`standard_put_keeps_its_name_when_command_s_follows_a_stale_auto_key`: the dialog keeps
 "Untitled"). The guard stays until the Owner checks Blobbo in the real game and decides
 whether to remove it.
+
+## The bundle's files and their URLs: one folder per release, 2026-12-15 (HomeHub WI-416)
+
+Why: a browser keeps what it cached at a fixed URL. Before this change the slim bundle's wasm
+and main module had hashed names but other scripts did not (`game-controls.mjs`,
+`emulator-worker.js`, the renderer and OtterTube scripts, the stylesheets, `audio-worklet.js`,
+the fonts and the disk images). After a rollback, a browser that had loaded the newer bundle
+could pair one of those newer scripts with the older wasm.
+
+What `scripts/package_library.py` writes for the OtterTube bundle now:
+
+- **The page's own files** go into `releases/<id>/`. That covers Trunk's output, the scripts the
+  packager adds, `manifest.webmanifest`, the icons, fonts and `private/*.img` with their previews.
+  `<id>` is 16 hex digits of a SHA-256 over every file's path and contents. The same build
+  packaged again gets the same folder; any change gets a new one, so a folder never changes.
+  Packaging a bundle again checks its inputs first, then moves the files back and starts over; a
+  run that refuses its inputs leaves the bundle as it was.
+- **The page points at its folder** with `<meta name="systemless-asset-base"
+  content="/releases/<id>/">`, first in its head. Every quoted root path in the page that names a
+  moved file is rewritten into the folder; `/service-worker.js` keeps its fixed URL. The runtime
+  maps the root paths compiled into the wasm (the emulator and renderer workers,
+  `audio-worklet.js`, the disk images) through `paths::asset_path`. A page without the tag, such
+  as the public site or a development build, still loads from `/`. Scripts in the folder reach
+  their siblings by relative URL, and the stylesheet names its fonts relative to itself.
+- **Files that keep a fixed URL:** `index.html` (the page behind `/clockwerx/`, `/delirium/` and
+  `/blobbo/`, which the server always revalidates), `service-worker.js`, `private-library.json`,
+  `ottertube-link.json`, `LICENSE-systemless.txt` and `_headers`, plus the signed `index.json`
+  and `index.json.sig` added beside them. Reasons:
+  - The service worker's script URL is its registration, so a per-release URL would register a
+    second worker. The packaged worker is a no-op with no fetch handler, and a browser checks a
+    worker script against the server itself.
+  - `private-library.json` and `ottertube-link.json` are read by the server and the launchers,
+    never by the page. The page takes its OtterTube origins from a meta tag.
+- **`private-library.json`** keeps each `image_path` as the route compiled into the wasm
+  (`private/clockwerx.img`) and adds `asset_base` (`releases/<id>/`). On disk an image is
+  `<asset_base><image_path>`. Anything that checks or hashes the images in a bundle (the site's
+  build record, the checks after a delivery) must read it there.
+- **The full private library** (`Play-MacGames.cmd`, no `--ottertube-host`) keeps the flat
+  layout. Its only server is the loopback `serve_library.py`, and its launcher, bundle selector
+  and SpectreLaunch export read that layout.
+
+**The check:** `scripts/release_urls.py` walks what the packaged page and its files reference:
+HTML attributes and inline scripts, imports, workers, fetches and root-path strings in every
+script, CSS `url()` and the manifest's icons. It reports any reference outside the release
+folder, and any file the folder lacks. Packaging an OtterTube bundle runs it and refuses to
+finish if it finds a problem. To check a bundle by hand, run `python scripts/release_urls.py
+<dist>`. `scripts/test_release_urls.py` packages a bundle laid out as Trunk lays out
+`www/index.html`, from the real page, scripts and Rust inline JavaScript. It also checks that the
+browser's Rust names its own files only through `asset_path`.
+
+**Rollback rule (replaces the one set at WI-411's deploy gate):** rolling back to an older
+bundle is safe even after clients have loaded a newer one, as long as the three game routes
+stay `no-cache`. Extract the older archive into the site folder as usual. The newer release
+folder may stay; nothing names it any more, and a tab still open on it keeps working. This holds
+between bundles packaged by this version or later. A bundle packaged before it used fixed names,
+so the only safe rollback to one is to the last such bundle that clients loaded. The new
+release never wrote those fixed names, so the browsers still hold that bundle's own copies.
+
+Not proven by this change: a browser loading a sealed bundle from the hub, or a real rollback
+there. The local proof used synthetic fixture images; see the WI-416 commit messages.

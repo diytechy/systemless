@@ -20,7 +20,8 @@ function fixture(search = '?renderer=worker') {
     loadRendererModule: url => { imports.push(url); return module; },
   });
   vm.runInContext(js, context);
-  const handle = context.createSystemlessRenderer({ transferControlToOffscreen() {} }, 7);
+  const handle = context.createSystemlessRenderer({ transferControlToOffscreen() {} }, 7, undefined,
+    '/releases/0123456789abcdef/renderer-client.js', '/releases/0123456789abcdef/renderer-worker.js');
   class RendererClient {
     constructor(...args) { this.args = args; this.paints = []; clients.push(this); }
     paint(...args) { this.paints.push(args); }
@@ -46,6 +47,9 @@ test('module startup retains one newest frame and uses the runtime asset identit
   assert.equal(f.clients.length, 1); assert.equal(f.clients[0].paints.length, 1);
   assert.equal(f.clients[0].paints[0][2], b); assert.equal(f.clients[0].args[2], 7);
   assert.match(f.imports[0], /runtime=https%3A%2F%2Fsystemless.test%2Fsystemless-a_bg.wasm/);
+  // Both modules come from the page's release folder, never from a fixed name at the root (WI-416).
+  assert.ok(f.imports[0].startsWith('https://systemless.test/releases/0123456789abcdef/renderer-client.js?'));
+  assert.ok(f.clients[0].args[1].startsWith('https://systemless.test/releases/0123456789abcdef/renderer-worker.js?'));
   assert.equal(f.timers.size, 0);
 });
 

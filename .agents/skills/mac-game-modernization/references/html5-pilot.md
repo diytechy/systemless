@@ -4,11 +4,11 @@ The purpose is to measure the effort and outcome of one genuine browser reimplem
 
 ## Select and bound the slice
 
-Use the title selected by the user; the current handoff explicitly selects ClockWerx. If no title has been selected for a later task, use the inventory and observed behavior to compare candidates. Record resource accessibility, available source/documentation, amount of hidden logic, representative mechanics, animation/audio complexity and the user's desired enhancement.
+Use the title selected by the user. If no title has been selected, use the inventory and observed behavior to compare candidates. ClockWerx has had its pilot already: that pilot, its records and the port grown from it live in the private ClockWerx-HTML5 repository, not in this one, so do not start a ClockWerx pilot here. Record resource accessibility, available source/documentation, amount of hidden logic, representative mechanics, animation/audio complexity and the user's desired enhancement.
 
 Inspect assets and behavior before choosing a framework. Keep extracted sprites, maps, sounds and private reverse-engineering scratch outside Git. Retain original dimensions, palette/transparent masks, animation order, sprite anchors, timing and asset IDs. Do not assume an image export reveals collision or level rules.
 
-Set a finite discovery/prototype budget with the task's scope. If none is supplied, propose a small explicit slice and record it before implementation; do not silently turn feasibility work into a full game rewrite. For ClockWerx, a suitable slice is one verified tutorial board with a rotating hand, dot/pivot transfer, the original actions relevant to that board, failure/completion, pause, restart and representative sound. Verify the actual mechanics and timing in the chosen reference scene before implementing them.
+Set a finite discovery/prototype budget with the task's scope. If none is supplied, propose a small explicit slice and record it before implementation; do not silently turn feasibility work into a full game rewrite. A suitable slice is one verified scene or board with its core mechanic, the original actions relevant to it, failure/completion, pause, restart and representative sound. Verify the actual mechanics and timing in the chosen reference scene before implementing them.
 
 Write acceptance checks from observed original behavior, labeling approximations. Identify what the slice excludes: full campaign, all enemies, menus, save compatibility, music and other unsupported mechanics. Keep a list of unknowns that could dominate full-port effort.
 

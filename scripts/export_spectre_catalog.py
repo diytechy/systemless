@@ -17,8 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 AUDIT = ROOT / "docs/spectrelaunch-catalog-audit.json"
 NATIVE_CONTROLS = ROOT / "scripts/spectre-native-controls.json"
 SHARED_CONTROLS = ROOT / "src/ottertube-games.json"
-HTML5_CONTROLS = ROOT / "prototypes/clockwerx-html5/gamepad-bindings.json"
-CLOCKWERX = "clockwerx-personal-10"
 
 RESERVED = {4, 6, 8, 16}
 BUTTONS = {
@@ -46,23 +44,6 @@ EXTRA_SAVES = {
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
-
-
-def html5_controls(path=HTML5_CONTROLS):
-    """The ClockWerx HTML5 bindings, or None where the HTML5 line is not checked out (dev, WI-359).
-
-    The HTML5 line lives in its own repository. The audit here lists ClockWerx on its emulated
-    route; the HTML5 route is exported only from an audit that lists it (--audit) together with
-    these bindings."""
-    return read_json(path) if path.is_file() else None
-
-
-def html5_controls_for(audit, path=HTML5_CONTROLS):
-    """The HTML5 bindings when the audit exports a game on the HTML5 route, otherwise None,
-    so a leftover bindings file is never read by an export that does not use it."""
-    if not any(game.get("launchMode") == "html5" for game in audit["games"]):
-        return None
-    return html5_controls(path)
 
 
 def checked_button(index):
@@ -159,7 +140,7 @@ def keyed(rows):
     return by_id
 
 
-def output_documents(audit, installed, additions, controls, html5_controls,
+def output_documents(audit, installed, additions, controls,
                      library, runtime, web_url, legacy_title_match=False):
     if audit.get("schema") != "systemless-spectrelaunch-playability-audit/1":
         raise ValueError("unsupported playability audit")
@@ -176,12 +157,6 @@ def output_documents(audit, installed, additions, controls, html5_controls,
         raise ValueError("installed, build and audited game IDs differ")
     if {row["id"] for row in audited.values() if row.get("nativeQualificationBatch") == 1} - controls.keys():
         raise ValueError("missing controller data for a Batch 1 native game")
-    html5_rows = [
-        {"input": checked_button(row["button"]), "action": row["label"]}
-        for row in sorted((html5_controls or {}).values(), key=lambda row: row["button"])
-    ]
-    if len({row["input"] for row in html5_rows}) != len(html5_rows):
-        raise ValueError("duplicate HTML5 button")
 
     games = []
     documents = {}
@@ -238,17 +213,13 @@ def output_documents(audit, installed, additions, controls, html5_controls,
         controller_verified = game["controllerVerified"]
         physical_verified = game["physicalControllerVerified"]
         default_visible = game["defaultVisible"]
-        if launch_mode == "html5" and html5_controls is None:
-            # Without the HTML5 bindings, advertise the emulated route rather than an unbound
-            # pilot. The row's tier and controller evidence are the HTML5 route's, so the
-            # emulated route is listed unqualified and hidden, as the audit lists it on dev.
+        if launch_mode == "html5":
+            # No HTML5 route is exported from here: the ClockWerx HTML5 line lives in its own
+            # repository (WI-389). An audit row on that route is listed on its emulated route
+            # instead, unqualified and hidden, because its tier and controller evidence are the
+            # HTML5 route's, not the emulated route's.
             launch_mode, launch_route = None, installed_row["route"]
             tier, controller_verified, physical_verified, default_visible = 3, False, False, False
-        if game_id == CLOCKWERX and launch_mode == "html5":
-            profile_path = "profiles/systemless-clockwerx-html5.json"
-            documents[profile_path] = profile(
-                "clockwerx-html5", game["title"], "msedge.exe", "— HTML5 pilot",
-                html5_rows, legacy_title_match)
 
         games.append({
             "id": game_id,
@@ -319,13 +290,12 @@ def main():
     library = args.library.resolve()
     installed = library / "private-library.json"
     inputs = [args.audit, installed, args.build_manifest, SHARED_CONTROLS,
-              NATIVE_CONTROLS, HTML5_CONTROLS, args.runtime_exe]
+              NATIVE_CONTROLS, args.runtime_exe]
     try:
-        audit = read_json(args.audit)
         documents = output_documents(
-            audit, read_json(installed),
+            read_json(args.audit), read_json(installed),
             load_manifest(args.build_manifest, verify_assets=False),
-            native_controls(), html5_controls_for(audit), library,
+            native_controls(), library,
             args.runtime_exe.resolve(), args.web_server_url, args.legacy_title_match,
         )
         write_documents(documents, args.output, library, {path.resolve() for path in inputs})

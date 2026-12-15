@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = name => fs.readFileSync(path.join(__dirname, '../src', name), 'utf8');
+// LF only: a Windows checkout (core.autocrlf) has CRLF, and the import strip below matches "\n".
+const source = name => fs.readFileSync(path.join(__dirname, '../src', name), 'utf8').replace(/\r\n/g, '\n');
 
 function clientFixture({ unavailable = false, transferFails = false, direct = false, bitmap = false, bitmapError = false } = {}) {
   let now = 0;

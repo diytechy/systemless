@@ -8,13 +8,9 @@ import unittest
 
 from scripts import export_spectre_catalog as exporter
 
-# Synthetic HTML5 bindings: the ClockWerx HTML5 line, and its gamepad-bindings.json, stay off dev (WI-359).
-HTML5_BINDINGS = {
-    "swing": {"button": 0, "label": "Swing"},
-    "reverse": {"button": 1, "label": "Reverse"},
-    "pause": {"button": 5, "label": "Pause"},
-}
-# What an audit from the HTML5 line lists for ClockWerx; synthetic like the bindings above.
+CLOCKWERX = "clockwerx-personal-10"
+# What an audit from the ClockWerx HTML5 line lists for ClockWerx; synthetic. That line lives in
+# its own repository, and no HTML5 route is exported from here (WI-389).
 HTML5_ROUTE = {
     "tier": 1, "controllerVerified": True, "physicalControllerVerified": False, "defaultVisible": True,
     "launchMode": "html5", "launchRoute": "/clockwerx-html5/",
@@ -55,14 +51,14 @@ class ExportSpectreCatalogTest(unittest.TestCase):
 
     def html5_audit(self):
         audit = deepcopy(self.audit)
-        next(game for game in audit["games"] if game["id"] == exporter.CLOCKWERX).update(HTML5_ROUTE)
+        next(game for game in audit["games"] if game["id"] == CLOCKWERX).update(HTML5_ROUTE)
         return audit
 
-    def render(self, audit=None, html5=None, legacy_title_match=False):
-        """Dev's export by default: its own audit and no HTML5 bindings."""
+    def render(self, audit=None, legacy_title_match=False):
+        """Dev's export by default: its own audit."""
         return exporter.output_documents(
             audit or self.audit, self.installed, self.additions, exporter.native_controls(),
-            html5, self.library, self.root / "systemless.exe",
+            self.library, self.root / "systemless.exe",
             "http://127.0.0.1:8087", legacy_title_match,
         )
 
@@ -102,49 +98,23 @@ class ExportSpectreCatalogTest(unittest.TestCase):
         self.assertEqual(counted, {"2": 8, "3": 53})
         self.assertEqual({tier: count for tier, count in self.audit["tierCounts"].items() if count}, counted)
 
-    def test_the_html5_route_is_exported_with_its_bindings(self):
-        documents = self.render(self.html5_audit(), HTML5_BINDINGS)
-        self.assertEqual(qualification(self.games(documents)["clockwerx"]), {
-            "tier": 1, "controllerVerified": True, "physicalControllerVerified": False, "defaultVisible": True,
-            "launchMode": "html5", "launchRoute": "/clockwerx-html5/",
-            "profile": "profiles/systemless-clockwerx-html5.json",
-            "nativeProfile": "profiles/systemless-clockwerx.json",
-        })
-        self.assertEqual(documents["profiles/systemless-clockwerx-html5.json"]["sections"][0]["rows"], [
-            {"input": "Cross", "action": "Swing"},
-            {"input": "Circle", "action": "Reverse"},
-            {"input": "R1", "action": "Pause"},
-        ])
-
-    def test_missing_html5_bindings_fall_back_to_the_emulated_route_unqualified(self):
-        self.assertIsNone(exporter.html5_controls(self.root / "absent.json"))
-        documents = self.render(self.html5_audit(), None)
+    def test_an_html5_route_in_an_audit_is_listed_on_the_emulated_route_unqualified(self):
+        documents = self.render(self.html5_audit())
         clockwerx = self.games(documents)["clockwerx"]
         # The HTML5 route's tier and controller evidence do not pass to the emulated route.
         self.assertEqual(qualification(clockwerx), EMULATED_CLOCKWERX)
-        self.assertNotIn("profiles/systemless-clockwerx-html5.json", documents)
-        self.assertEqual(clockwerx, self.games(self.render())["clockwerx"])
-
-    def test_the_bindings_are_read_only_for_an_audit_that_uses_the_html5_route(self):
-        leftover = self.root / "gamepad-bindings.json"
-        leftover.write_text("{not json", encoding="utf-8")
-        self.assertIsNone(exporter.html5_controls_for(self.audit, leftover))
-        with self.assertRaises(ValueError):
-            exporter.html5_controls_for(self.html5_audit(), leftover)
-
-    def test_bindings_alone_do_not_put_the_pilot_on_the_emulated_route(self):
-        documents = self.render(html5=HTML5_BINDINGS)
-        self.assertEqual(qualification(self.games(documents)["clockwerx"]), EMULATED_CLOCKWERX)
+        # The whole export is dev's own: no HTML5 profile, nothing else changed.
+        self.assertEqual(documents, self.render())
         self.assertNotIn("profiles/systemless-clockwerx-html5.json", documents)
 
     def test_profiles_match_runtime_bindings_without_reserved_buttons(self):
-        documents = self.render(self.html5_audit(), HTML5_BINDINGS)
+        documents = self.render()
         profiles = [doc for name, doc in documents.items() if name.startswith("profiles/")]
-        self.assertEqual(len(profiles), 9)
+        self.assertEqual(len(profiles), 8)
         for profile in profiles:
             self.assertEqual(profile["schema"], "controller-overlay-profile/1")
             self.assertTrue(profile["match"]["windowTitleContains"])
-            self.assertIn(profile["match"]["processNames"][0], {"systemless.exe", "msedge.exe"})
+            self.assertEqual(profile["match"]["processNames"], ["systemless.exe"])
             for section in profile["sections"]:
                 for row in section["rows"]:
                     self.assertNotIn(row["input"], {"PS", "L1", "L2", "Share"})
@@ -163,17 +133,13 @@ class ExportSpectreCatalogTest(unittest.TestCase):
         ])
 
     def test_legacy_matches_do_not_select_a_game_by_process_alone(self):
-        documents = self.render(self.html5_audit(), HTML5_BINDINGS, legacy_title_match=True)
+        documents = self.render(legacy_title_match=True)
         for game in documents["catalog.json"]["games"]:
             if game["nativeProfile"]:
                 config = documents[game["gameConfig"]]
                 match = documents[game["nativeProfile"]]["match"]
                 self.assertEqual(match["windowTitleContains"], [config["windowTitle"]])
                 self.assertEqual(match["processNames"], [])
-        self.assertEqual(
-            documents["profiles/systemless-clockwerx-html5.json"]["match"],
-            {"processNames": [], "windowTitleContains": ["— HTML5 pilot"]},
-        )
 
     def test_generation_is_byte_deterministic_and_protects_source(self):
         documents = self.render()

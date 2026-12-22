@@ -1,3 +1,7 @@
+# ClockWerx 92-100: hand check lifted (2026-12-13)
+
+The human check of ClockWerx levels 92-100 before installing is lifted by surrogate-claude under the repository owner's 2026-12-13 surrogate-approver ruling (HomeHub WI-231): it is a gameplay look, every one of those levels has a checked route replayed to the goal in the browser, and the build being replaced stays recoverable. The install itself is a dev PC step, tracked in HomeHub WI-231; the HTML5 port now lives in its own repository.
+
 # Next session: Macintosh library tuning and one HTML5 pilot
 
 Updated 2026-11-07 for the user's chosen workflow: a Sol coordinator, a separate GPT-6.1 Sol subagent per game, sequential tuning/evaluation, then a ClockWerx HTML5 pilot. Use the [complete coordinator prompt](coordinator-prompt.md) and [per-game worker brief](game-agent-brief.md). No tuning agents or port implementation have been started by preparing this handoff; HomeHub deployment remains separate.

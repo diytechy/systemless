@@ -6,6 +6,8 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "windows")]
+use super::dualshock::DualShock;
 use super::runtime_protocol::GuiCommand;
 use super::{FixtureRunner, GuiDriver, HostMouseReleaseLatch};
 use systemless::{
@@ -80,6 +82,14 @@ impl ScriptHost for ScriptIo {
     }
 }
 
+/// The pad in use. It stays in use until it goes.
+#[cfg(target_os = "windows")]
+#[derive(Clone, Copy)]
+enum Controller {
+    XInput(u32),
+    DualShock,
+}
+
 type ScriptFuture = Pin<Box<dyn Future<Output = Result<(), Stop>>>>;
 
 pub(super) struct CouchInput {
@@ -92,7 +102,9 @@ pub(super) struct CouchInput {
     script_io: Rc<ScriptIo>,
     pad: PadRouter,
     #[cfg(target_os = "windows")]
-    controller: Option<u32>,
+    controller: Option<Controller>,
+    #[cfg(target_os = "windows")]
+    dualshock: Option<DualShock>,
     pointer_owner: Option<KeyOwner>,
     last_pointer: (i16, i16),
     cursor_fraction: [f32; 2],
@@ -114,6 +126,8 @@ impl CouchInput {
             pad: PadRouter::default(),
             #[cfg(target_os = "windows")]
             controller: None,
+            #[cfg(target_os = "windows")]
+            dualshock: None,
             pointer_owner: None,
             last_pointer: (0, 0),
             cursor_fraction: [0.0; 2],
@@ -333,17 +347,30 @@ impl CouchInput {
 
     #[cfg(target_os = "windows")]
     fn read_pad(&mut self) -> Option<PadState> {
-        if let Some(slot) = self.controller {
-            let sample = read_xinput(slot);
-            if sample.is_none() {
-                self.controller = None;
-            }
-            return sample;
-        }
-        for slot in 0..4 {
-            if let Some(sample) = read_xinput(slot) {
-                self.controller = Some(slot);
-                return Some(sample);
+        // An Xbox pad comes first: a mapper that presents one leaves the real
+        // DualShock 4 beside it.
+        const SEARCH: [Controller; 5] = [
+            Controller::XInput(0),
+            Controller::XInput(1),
+            Controller::XInput(2),
+            Controller::XInput(3),
+            Controller::DualShock,
+        ];
+        let in_use = self.controller.take();
+        let candidates = match &in_use {
+            Some(controller) => std::slice::from_ref(controller),
+            None => &SEARCH,
+        };
+        for &controller in candidates {
+            let sample = match controller {
+                Controller::XInput(slot) => read_xinput(slot),
+                Controller::DualShock => {
+                    self.dualshock.get_or_insert_with(DualShock::start).sample()
+                }
+            };
+            if sample.is_some() {
+                self.controller = Some(controller);
+                return sample;
             }
         }
         None

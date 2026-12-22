@@ -62,6 +62,9 @@ mod couch_input;
 #[path = "desktop/control.rs"]
 mod control;
 #[cfg(target_os = "windows")]
+#[path = "desktop/dualshock.rs"]
+mod dualshock;
+#[cfg(target_os = "windows")]
 #[path = "desktop/windows_control_pipe.rs"]
 mod windows_control_pipe;
 #[path = "desktop/game_config.rs"]

@@ -129,3 +129,51 @@ fn failures_are_nonzero_with_machine_readable_reports() {
     .success());
     assert!(report(&output)["error"].as_str().unwrap().contains("load"));
 }
+
+/// The showcase holds a 68K and a PowerPC slice. A game config names the one to run, as a launcher
+/// that starts games by config relies on; a choice on the command line wins over it.
+#[test]
+fn a_game_config_chooses_the_slice_of_a_fat_application() {
+    let temp = tempfile::tempdir().unwrap();
+    let script = temp.path().join("one-tick.json");
+    let actions = json!([{"type":"run","ticks":1}]);
+    let scenario = json!({"version":1,"clock":"frontend_ticks","max_ticks":2,"actions":actions});
+    fs::write(&script, serde_json::to_vec(&scenario).unwrap()).unwrap();
+    for (name, architecture, flag, expected) in [
+        ("config-68k", Some("68k"), None, "68k"),
+        ("config-ppc", Some("ppc"), None, "ppc"),
+        ("no-choice", None, None, "ppc"),
+        ("flag-68k", Some("ppc"), Some("--prefer-classic-68k"), "68k"),
+        ("flag-ppc", Some("68k"), Some("--prefer-powerpc"), "ppc"),
+    ] {
+        let config = temp.path().join(format!("{name}.json"));
+        let mut settings = json!({ "imagePath": fixture() });
+        if let Some(architecture) = architecture {
+            settings["architecture"] = json!(architecture);
+        }
+        fs::write(&config, serde_json::to_vec(&settings).unwrap()).unwrap();
+        let output = temp.path().join(name);
+        let run = Command::new(env!("CARGO_BIN_EXE_systemless"))
+            .arg("--game-config")
+            .arg(&config)
+            .args(flag)
+            // A preference left by the parent process must not count.
+            .env(
+                "SYSTEMLESS_PREFER_POWERPC",
+                if expected == "68k" { "1" } else { "0" },
+            )
+            // A scenario opens no window; --headless itself is not accepted beside a game config.
+            .arg("--play-script")
+            .arg(&script)
+            .arg("--play-output")
+            .arg(&output)
+            .output()
+            .expect("run Systemless");
+        assert!(
+            run.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        assert_eq!(report(&output)["architecture"], expected, "{name}");
+    }
+}

@@ -105,6 +105,11 @@ impl GameConfig {
         }
     }
 
+    /// Whether a fat application's PowerPC slice goes first; it does unless 68K is asked for.
+    pub fn prefers_powerpc(&self) -> bool {
+        !matches!(self.architecture, Some(Architecture::Classic))
+    }
+
     pub fn new_runner(&self, addressing_32_bit: bool, depth: Option<u16>) -> FixtureRunner {
         let mut runner =
             game::new_runner_with_display_options(addressing_32_bit, depth, self.screen_size);

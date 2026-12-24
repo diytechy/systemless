@@ -4015,16 +4015,6 @@ fn main() {
     let cli = Cli::parse()
         .validate_renderer()
         .unwrap_or_else(|error| error.exit());
-    if !cli.prefer_classic_68k {
-        // SAFETY: the runner has not started and no worker threads exist yet.
-        unsafe { std::env::set_var("SYSTEMLESS_PREFER_POWERPC", "1") };
-        eprintln!("[SYSTEMLESS] Native PowerPC slice preferred when available");
-    } else {
-        // An explicit CLI choice takes precedence over a preference inherited
-        // from the parent process or native application relaunch.
-        unsafe { std::env::set_var("SYSTEMLESS_PREFER_POWERPC", "0") };
-        eprintln!("[SYSTEMLESS] Classic 68K slice preferred when available");
-    }
     let use_wgpu = cli.renderer.uses_wgpu(cli.gpu);
     eprintln!(
         "[SYSTEMLESS] Renderer requested={:?}, selected={}",
@@ -4058,6 +4048,21 @@ fn main() {
             game_config::Architecture::PowerPc
         });
     }
+    // The launcher and the headless frontends read this variable, and it wins over the
+    // runner's own preference, so it must follow the game config. It also replaces a
+    // preference inherited from the parent process or native application relaunch.
+    let prefer_powerpc = config.prefers_powerpc();
+    // SAFETY: the runner has not started and no worker threads exist yet.
+    unsafe {
+        std::env::set_var(
+            "SYSTEMLESS_PREFER_POWERPC",
+            if prefer_powerpc { "1" } else { "0" },
+        )
+    };
+    eprintln!(
+        "[SYSTEMLESS] {} slice preferred when available",
+        if prefer_powerpc { "Native PowerPC" } else { "Classic 68K" }
+    );
     config.validate().unwrap_or_else(cli_config_error);
     if config.save_root.is_some() && cli.import_saves.is_some() {
         cli_config_error::<()>("--import-saves uses the content-addressed store; omit saveRoot".into());

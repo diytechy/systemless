@@ -435,6 +435,17 @@ fn mac_key(name: &str) -> Option<MacKey> {
         "Numpad4" => KeyCode::Numpad4,
         "Numpad6" => KeyCode::Numpad6,
         "Numpad8" => KeyCode::Numpad8,
+        "Numpad0" => KeyCode::Numpad0,
+        "Numpad1" => KeyCode::Numpad1,
+        "Numpad3" => KeyCode::Numpad3,
+        "Numpad5" => KeyCode::Numpad5,
+        "Numpad7" => KeyCode::Numpad7,
+        "Numpad9" => KeyCode::Numpad9,
+        "NumpadSubtract" => KeyCode::NumpadSubtract,
+        "Comma" => KeyCode::Comma,
+        "Period" => KeyCode::Period,
+        "Slash" => KeyCode::Slash,
+        "Minus" => KeyCode::Minus,
         "[" => KeyCode::BracketLeft,
         "]" => KeyCode::BracketRight,
         _ => {
@@ -492,4 +503,39 @@ fn mac_key(name: &str) -> Option<MacKey> {
         special => special,
     };
     Some(MacKey(key, character))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use systemless::controller_data::{is_key_name, NATIVE_KEYS};
+
+    #[test]
+    fn every_native_key_reaches_the_guest_with_its_own_code_and_character() {
+        let sent: Vec<_> = NATIVE_KEYS
+            .iter()
+            .map(|name| {
+                assert!(is_key_name(name), "{name}");
+                let MacKey(key, character) = mac_key(name).expect(name);
+                (key, character)
+            })
+            .collect();
+        // Inside Macintosh: Macintosh Toolbox Essentials, figure 2-10.
+        assert_eq!(
+            sent,
+            [
+                (0x52, b'0'),
+                (0x53, b'1'),
+                (0x55, b'3'),
+                (0x57, b'5'),
+                (0x59, b'7'),
+                (0x5C, b'9'),
+                (0x4E, b'-'),
+                (0x2B, b','),
+                (0x2F, b'.'),
+                (0x2C, b'/'),
+                (0x1B, b'-'),
+            ]
+        );
+    }
 }

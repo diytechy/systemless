@@ -45,5 +45,632 @@
         "9": {"script": "start", "label": "New game"}
       }
     }
+  },
+  "owned-3-d-cannon-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Turn and raise the gun",
+      "buttons": {
+        "0": {"key": "Space", "label": "Fire"},
+        "1": {"key": "Meta", "label": "Hold: turn faster"},
+        "2": {"key": "Comma", "label": "Less power"},
+        "3": {"key": "Period", "label": "More power"},
+        "9": {"script": "start", "label": "One player"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "launch": "launch",
+    "scripts": {
+      "start": [{"tap": [60, 160]}],
+      "launch": [{"wait": 200}, {"press": "Enter"}]
+    }
+  },
+  "owned-3d-brick-bash-1-1-1-v1": {
+    "pad": {
+      "buttons": {
+        "2": {"script": "button-2", "label": "Go on"},
+        "3": {"script": "button-3", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "button-2": [{"press": "Meta+g"}],
+      "button-3": [{"press": "Meta+p"}],
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-acquire-1-0-v1": {
+    "pad": {
+      "buttons": {
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "start": [{"press": "Space"}, {"wait": 40}, {"tap": [441, 292]}]
+    }
+  },
+  "owned-action-dome-1-0-v1": {
+    "pad": {
+      "directions": ["Numpad8", "Numpad2", "Numpad4", "Numpad6"],
+      "directions_label": "Walk",
+      "buttons": {
+        "1": {"key": "Escape", "label": "Stop"},
+        "3": {"key": "Enter", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-angband-v1": {
+    "pad": {
+      "directions": ["Numpad8", "Numpad2", "Numpad4", "Numpad6"],
+      "directions_label": "Walk one step",
+      "step": true,
+      "buttons": {
+        "0": {"key": "Enter", "label": "OK"},
+        "1": {"key": "Escape", "label": "Back"},
+        "2": {"key": "i", "label": "What you carry"},
+        "3": {"key": "e", "label": "What you wear"},
+        "5": {"key": "g", "label": "Pick up"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "stick_step": {"pulse_ms": 90, "delay_ms": 450, "repeat_ms": 220},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-arashi-1-1-1-v1": {
+    "pad": {
+      "buttons": {
+        "2": {"key": "Space", "label": "Superzap"},
+        "3": {"key": "p", "label": "Pause"},
+        "9": {"script": "start", "label": "Start game"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "start": [{"tap": [257, 263]}]
+    }
+  },
+  "owned-bachman-2-0u-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Run",
+      "buttons": {
+        "0": {"key": "Space", "label": "Shoot"},
+        "3": {"script": "button-3", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "button-3": [{"press": "Meta+p"}],
+      "start": [{"press": "Meta+b"}]
+    }
+  },
+  "owned-balderdoush-1-04i-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Walk and dig",
+      "buttons": {
+        "0": {"key": "Space", "label": "Start the level"},
+        "1": {"key": "Escape", "label": "Give up the level"},
+        "2": {"key": "Shift", "label": "Hold: dig without walking"},
+        "3": {"key": "p", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+g"}]
+    }
+  },
+  "owned-barney-carnage-2-0-v1": {
+    "pad": {
+      "buttons": {
+        "3": {"script": "button-3", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "button-3": [{"press": "Meta+p"}],
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-bedlam-v1": {
+    "pad": {
+      "directions": ["None", "None", "Numpad4", "Numpad6"],
+      "directions_label": "Fly left and right",
+      "buttons": {
+        "0": {"key": "Space", "label": "Fire"},
+        "1": {"key": "a", "label": "Give up"},
+        "3": {"key": "p", "label": "Pause"},
+        "9": {"key": "n", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7}
+  },
+  "owned-bikaka-1-4-v1": {
+    "pad": {
+      "directions": ["None", "n", "m", "Minus"],
+      "directions_label": "Move the piece",
+      "buttons": {
+        "0": {"key": "Period", "label": "Turn right"},
+        "1": {"key": "Space", "label": "Drop"},
+        "2": {"key": "Comma", "label": "Turn left"},
+        "3": {"script": "button-3", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "button-3": [{"press": "Meta+p"}],
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-blood-bath-demo-1-96-v1": {
+    "pad": {
+      "buttons": {
+        "1": {"key": "3", "label": "Third weapon"},
+        "2": {"key": "1", "label": "First weapon"},
+        "3": {"key": "2", "label": "Second weapon"},
+        "9": {"key": "Space", "label": "Pause"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7}
+  },
+  "owned-bloodsuckers-v1": {
+    "pad": {
+      "buttons": {
+        "1": {"key": "Escape", "label": "Back to the menu"},
+        "9": {"script": "start", "label": "Play"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "start": [{"tap": [560, 170]}]
+    }
+  },
+  "owned-bolo-v1": {
+    "pad": {
+      "directions": ["q", "a", "o", "p"],
+      "directions_label": "Drive and turn",
+      "buttons": {
+        "0": {"key": "Space", "label": "Shoot"},
+        "1": {"key": "Tab", "label": "Lay a mine"},
+        "2": {"key": "Period", "label": "Aim nearer"},
+        "3": {"key": "l", "label": "Aim farther"},
+        "9": {"script": "start", "label": "Start practice"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"tap": [151, 201]}, {"wait": 20}, {"press": "Enter"}, {"wait": 200}, {"press": "Enter"}]
+    }
+  },
+  "owned-bonk-1-4-2-v1": {
+    "pad": {
+      "buttons": {
+        "2": {"key": "Space", "label": "Bomb"},
+        "9": {"key": "Enter", "label": "Begin"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7}
+  },
+  "owned-bonkheads-deluxe-v1": {
+    "pad": {
+      "directions": ["None", "None", "Numpad4", "Numpad6"],
+      "directions_label": "Walk",
+      "buttons": {
+        "0": {"key": "Space", "label": "Jump"},
+        "1": {"key": "q", "label": "End the game"},
+        "9": {"key": "Enter", "label": "OK"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7}
+  },
+  "owned-brickles-plus-3-0-v1": {
+    "pad": {
+      "buttons": {
+        "2": {"key": "p", "label": "Send the ball another way"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-brickoids-millenium-v1": {
+    "pad": {
+      "buttons": {
+        "1": {"key": "q", "label": "Stop"},
+        "3": {"key": "p", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-chiral-v1": {
+    "pad": {
+      "buttons": {
+        "1": {"key": "Escape", "label": "Stop"},
+        "9": {"script": "start", "label": "Play"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "start": [{"tap": [320, 364]}, {"wait": 60}, {"tap": [406, 92]}]
+    }
+  },
+  "owned-chrysanthemum-1-01-v1": {
+    "pad": {
+      "directions": ["i", "k", "j", "l"],
+      "directions_label": "Steer the flower",
+      "buttons": {
+        "0": {"key": "Space", "label": "Rush across"},
+        "1": {"key": "Enter", "label": "OK"},
+        "2": {"key": "u", "label": "Change a wildflower"},
+        "3": {"script": "button-3", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "button-3": [{"press": "Meta+p"}],
+      "start": [{"press": "Meta+g"}]
+    }
+  },
+  "owned-columns-v1": {
+    "pad": {
+      "directions": ["None", "Numpad2", "Numpad4", "Numpad6"],
+      "directions_label": "Move and drop",
+      "buttons": {
+        "0": {"key": "Numpad5", "label": "Turn the colours"},
+        "3": {"script": "button-3", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "button-3": [{"press": "Meta+p"}],
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-crunch-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Roll",
+      "buttons": {
+        "1": {"key": "e", "label": "End the game"},
+        "3": {"key": "Space", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+b"}]
+    }
+  },
+  "owned-cybernation-1-1-1-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Walk",
+      "buttons": {
+        "0": {"key": "Meta", "label": "Fire"},
+        "1": {"key": "a", "label": "Give up"},
+        "2": {"key": "Space", "label": "Pick up"},
+        "3": {"key": "p", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-dome-wars-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Angle and power",
+      "buttons": {
+        "0": {"key": "Space", "label": "Fire"},
+        "1": {"key": "Meta", "label": "Hold: change slowly"},
+        "2": {"key": "Tab", "label": "Next weapon"},
+        "3": {"key": "Enter", "label": "OK"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-drol-v1": {
+    "pad": {
+      "directions": ["a", "z", "k", "l"],
+      "directions_label": "Fly",
+      "buttons": {
+        "0": {"key": "Space", "label": "Shoot"},
+        "3": {"script": "button-3", "label": "Start again"},
+        "9": {"key": "Escape", "label": "Pause"}
+      }
+    },
+    "scripts": {
+      "button-3": [{"press": "Meta+r"}]
+    }
+  },
+  "owned-gold-digger-v1": {
+    "pad": {
+      "directions": ["Numpad8", "Numpad2", "Numpad4", "Numpad6"],
+      "directions_label": "Walk and climb",
+      "buttons": {
+        "0": {"key": "Space", "label": "Jump"},
+        "1": {"key": "Numpad3", "label": "Dynamite right"},
+        "2": {"key": "Numpad1", "label": "Dynamite left"},
+        "3": {"key": "b", "label": "Throw the hook up"},
+        "5": {"script": "button-5", "label": "Try the mine again"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "button-5": [{"press": "Meta+k"}],
+      "start": [{"press": "Meta+g"}]
+    }
+  },
+  "owned-goldpusher-v1": {
+    "pad": {
+      "directions": ["k", "j", "h", "l"],
+      "directions_label": "Walk and push",
+      "buttons": {
+        "0": {"key": "Space", "label": "Throw a spade"},
+        "9": {"key": "p", "label": "Pause"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7}
+  },
+  "owned-lawyers-v1": {
+    "pad": {
+      "directions": ["Numpad8", "Numpad2", "Numpad4", "Numpad6"],
+      "directions_label": "Step",
+      "step": true,
+      "buttons": {
+        "0": {"key": "Numpad1", "label": "Step down and left"},
+        "1": {"key": "Numpad3", "label": "Step down and right"},
+        "2": {"key": "Numpad7", "label": "Step up and left"},
+        "3": {"key": "Numpad9", "label": "Step up and right"},
+        "5": {"key": "t", "label": "Jump somewhere else"},
+        "9": {"script": "start", "label": "New game"},
+        "11": {"key": "b", "label": "Bomb"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "stick_step": {"pulse_ms": 90, "delay_ms": 450, "repeat_ms": 220},
+    "scripts": {
+      "start": [{"press": "Meta+n"}, {"wait": 40}, {"press": "Enter"}]
+    }
+  },
+  "owned-mantra-ii-v1": {
+    "pad": {
+      "directions": ["Numpad8", "Numpad2", "Numpad4", "Numpad6"],
+      "directions_label": "Walk",
+      "buttons": {
+        "0": {"key": "Space", "label": "Strike"},
+        "1": {"key": "Shift", "label": "Hold: run"},
+        "2": {"key": "Tab", "label": "Use the item"},
+        "3": {"key": "Alt", "label": "Cast the spell"},
+        "5": {"key": "i", "label": "What you carry"},
+        "9": {"script": "start", "label": "New game"},
+        "11": {"key": "Enter", "label": "OK, back to the game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-mantra-v1": {
+    "pad": {
+      "directions": ["Numpad8", "Numpad2", "Numpad4", "Numpad6"],
+      "directions_label": "Walk",
+      "buttons": {
+        "0": {"key": "Space", "label": "Strike"},
+        "1": {"key": "Meta", "label": "Hold: run"},
+        "2": {"key": "Shift", "label": "Use the item"},
+        "3": {"key": "s", "label": "What you carry"},
+        "5": {"key": "Enter", "label": "OK"},
+        "9": {"key": "Escape", "label": "Menu"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7}
+  },
+  "owned-nort-v1": {
+    "pad": {
+      "directions": ["t", "v", "f", "g"],
+      "directions_label": "Player 1: steer",
+      "buttons": {
+        "0": {"key": "2", "label": "Player 2: down"},
+        "1": {"key": "6", "label": "Player 2: right"},
+        "2": {"key": "4", "label": "Player 2: left"},
+        "3": {"key": "8", "label": "Player 2: up"},
+        "9": {"script": "start", "label": "Play"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"tap": [268, 280]}]
+    }
+  },
+  "owned-oregon-trail-v1": {
+    "pad": {
+      "buttons": {
+        "2": {"key": "Space", "label": "Stop"},
+        "9": {"key": "Enter", "label": "OK"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7}
+  },
+  "owned-pac-the-man-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Run",
+      "buttons": {
+        "1": {"key": "Escape", "label": "Stop"},
+        "3": {"key": "Space", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
+  },
+  "owned-particleman-1-0-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Run",
+      "buttons": {
+        "3": {"script": "button-3", "label": "Pause"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "launch": "launch",
+    "scripts": {
+      "button-3": [{"press": "Meta+p"}],
+      "start": [{"press": "Meta+n"}, {"wait": 60}, {"press": "Enter"}],
+      "launch": [{"wait": 120}, {"tap": [320, 240]}, {"wait": 60}, {"press": "Meta+k"}, {"wait": 40}, {"press": "ArrowUp"}, {"wait": 30}, {"press": "ArrowDown"}, {"wait": 30}, {"press": "ArrowLeft"}, {"wait": 30}, {"press": "ArrowRight"}]
+    }
+  },
+  "owned-polybrid-1-0-v1": {
+    "pad": {
+      "directions": ["8", "2", "4", "6"],
+      "directions_label": "Move the piece",
+      "buttons": {
+        "0": {"key": "5", "label": "Turn"},
+        "1": {"key": "0", "label": "Drop"},
+        "2": {"key": "Minus", "label": "Mirror"},
+        "9": {"key": "Enter", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7}
+  },
+  "owned-robowar-4-1-1-v1": {
+    "pad": {
+      "buttons": {
+        "1": {"key": "Enter", "label": "Open"},
+        "2": {"script": "button-2", "label": "Battle"},
+        "9": {"script": "start", "label": "Add a robot"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "button-2": [{"press": "Meta+b"}],
+      "start": [{"press": "Enter"}, {"wait": 60}, {"press": "Meta+o"}]
+    }
+  },
+  "owned-scruffy-ii-v1": {
+    "pad": {
+      "directions": ["8", "2", "4", "6"],
+      "directions_label": "Run, jump, slow down",
+      "buttons": {
+        "0": {"key": "8", "label": "Jump"},
+        "1": {"key": "7", "label": "Bomb"},
+        "2": {"key": "9", "label": "Bark"},
+        "5": {"key": "Enter", "label": "Go on"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "launch": "launch",
+    "scripts": {
+      "start": [{"press": "Meta+n"}],
+      "launch": [{"wait": 120}, {"press": "Enter"}, {"wait": 120}, {"press": "Meta+k"}, {"wait": 60}, {"tap": [387, 288]}, {"wait": 10}, {"tap": [483, 338]}]
+    }
+  },
+  "owned-scruffy-v1": {
+    "pad": {
+      "directions": ["None", "None", "a", "d"],
+      "directions_label": "Walk",
+      "buttons": {
+        "0": {"key": "Space", "label": "Jump"},
+        "1": {"key": "q", "label": "Bomb"},
+        "9": {"key": "Tab", "label": "Pause"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "launch": "launch",
+    "scripts": {
+      "launch": [{"wait": 120}, {"press": "Enter"}, {"wait": 60}, {"tap": [269, 326]}]
+    }
+  },
+  "owned-spin-doctor-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "None", "None"],
+      "directions_label": "Choose a level",
+      "buttons": {
+        "0": {"key": "Meta", "label": "Swing"},
+        "1": {"key": "Alt", "label": "Bounce"},
+        "2": {"key": "Control", "label": "Flip"},
+        "3": {"key": "Space", "label": "Turn back"},
+        "5": {"key": "p", "label": "Pause"},
+        "9": {"key": "Enter", "label": "Play"},
+        "11": {"key": "r", "label": "Start the level again"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7}
+  },
+  "owned-super-munchers-v1": {
+    "pad": {
+      "directions": ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+      "directions_label": "Step",
+      "step": true,
+      "buttons": {
+        "0": {"key": "Space", "label": "Munch"},
+        "9": {"key": "Enter", "label": "OK"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "stick_step": {"pulse_ms": 90, "delay_ms": 450, "repeat_ms": 220}
+  },
+  "owned-the-big-one-v1": {
+    "pad": {
+      "directions": ["f", "d", "Comma", "Period"],
+      "directions_label": "Walk, duck, reach up",
+      "buttons": {
+        "0": {"key": "Space", "label": "Jump"},
+        "1": {"key": "Slash", "label": "Kick"},
+        "2": {"key": "s", "label": "Shoot"},
+        "9": {"script": "start", "label": "Begin"}
+      }
+    },
+    "mouse": {"stick": "right", "click_button": 7},
+    "scripts": {
+      "start": [{"tap": [50, 120]}]
+    }
+  },
+  "owned-zap-t-balls-v1": {
+    "pad": {
+      "buttons": {
+        "1": {"key": "q", "label": "Stop"},
+        "9": {"script": "start", "label": "New game"}
+      }
+    },
+    "mouse": {"click_button": 0, "precision_button": 7},
+    "scripts": {
+      "start": [{"press": "Meta+n"}]
+    }
   }
 }

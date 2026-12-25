@@ -55,12 +55,12 @@
       "slug": "koji-the-frog",
       "title": "Koji the Frog 2.0.4",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
@@ -98,6 +98,10 @@
         "observation": "Level 1 showed movement, tongue and pause. The scenario passed both its pixel and guest audio assertions.",
         "gameplayScriptFrontendTicks": 489,
         "gameplayScriptAssertions": 2
+      },
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Played in a window from a simulated Xbox controller."
       }
     },
     {
@@ -105,12 +109,12 @@
       "slug": "delirium",
       "title": "Delirium 1.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
@@ -148,6 +152,10 @@
         "observation": "The script reached the arena and showed movement/fire and resume. The script supplied the catalogue’s 2,048,000-byte partition.",
         "gameplayScriptFrontendTicks": 840,
         "gameplayScriptAssertions": 0
+      },
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Played in a window from a simulated Xbox controller."
       }
     },
     {
@@ -155,17 +163,17 @@
       "slug": "3-d-cannon",
       "title": "3-D Cannon",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "D",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          512,
+          384
         ],
         "screenDepth": 8
       },
@@ -179,24 +187,29 @@
       ],
       "priorBrowserGuestHz": 56.232,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-3d-brick-bash-1-1-1-v1",
       "slug": "3d-brick-bash-1-1-1",
       "title": "3d Brick Bash! 1.1.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -207,24 +220,29 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/3d-brick-bash-1-1-1/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/brick-bash.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-acquire-1-0-v1",
       "slug": "acquire-1-0",
       "title": "Acquire 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          512,
+          384
         ],
         "screenDepth": 8
       },
@@ -238,24 +256,29 @@
       ],
       "priorBrowserGuestHz": 60.126,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-action-dome-1-0-v1",
       "slug": "action-dome-1-0",
       "title": "Alien Action Dome 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -269,7 +292,12 @@
       ],
       "priorBrowserGuestHz": 60.12,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-adventure-v1",
@@ -297,24 +325,28 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/adventure/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/adventure.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: its window stays empty at 1, 4 and 8 bits."
+      }
     },
     {
       "id": "owned-angband-v1",
       "slug": "angband",
       "title": "Angband 2.0.2 (Macintosh)",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "B",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -327,24 +359,29 @@
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/angband.json"
       ],
       "priorBrowserGuestHz": 60.121,
-      "priorBrowserDiagnosticOnly": false
+      "priorBrowserDiagnosticOnly": false,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-arashi-1-1-1-v1",
       "slug": "arashi-1-1-1",
       "title": "Arashi 1.1.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -358,24 +395,29 @@
       ],
       "priorBrowserGuestHz": 60.167,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-bachman-2-0u-v1",
       "slug": "bachman-2-0u",
       "title": "Bachman 2.0u",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -389,24 +431,29 @@
       ],
       "priorBrowserGuestHz": 59.927,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-balderdoush-1-04i-v1",
       "slug": "balderdoush-1-04i",
       "title": "Balderdoush 1.04i",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -420,24 +467,29 @@
       ],
       "priorBrowserGuestHz": 60.121,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-barney-carnage-2-0-v1",
       "slug": "barney-carnage-2-0",
       "title": "Barney Carnage 2.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -450,7 +502,12 @@
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/barney.json"
       ],
       "priorBrowserGuestHz": 5.006,
-      "priorBrowserDiagnosticOnly": false
+      "priorBrowserDiagnosticOnly": false,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-battletanks-2-12-1-v1",
@@ -478,24 +535,28 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/battletanks-2-12-1/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/battletanks-css.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: takes its players and fires, but draws neither landscape nor tanks."
+      }
     },
     {
       "id": "owned-bedlam-v1",
       "slug": "bedlam",
       "title": "Bedlam 1.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "D",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 1
       },
@@ -506,24 +567,29 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/bedlam/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/bedlam.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-bikaka-1-4-v1",
       "slug": "bikaka-1-4",
       "title": "Bikaka 1.4",
       "tier": 2,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": true,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -537,19 +603,24 @@
       ],
       "priorBrowserGuestHz": 26.024,
       "priorBrowserDiagnosticOnly": false,
-      "conversionPriority": 2
+      "conversionPriority": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "blobbo-full-personal-101",
       "slug": "blobbo",
       "title": "Blobbo Full 1.0.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "B",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
@@ -586,6 +657,10 @@
         "sourceImageUnchanged": true,
         "observation": "Startup reached About. The 640×480 desktop run dismissed About, wrote a game save, closed and restored one snapshot.",
         "isolatedDesktopSaveRoundTrip": true
+      },
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Played in a window from a simulated Xbox controller."
       }
     },
     {
@@ -593,17 +668,17 @@
       "slug": "blood-bath-demo-1-96",
       "title": "Blood Bath Demo 1.96",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -614,24 +689,29 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/blood-bath-demo-1-96/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/blood-bath-css.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-bloodsuckers-v1",
       "slug": "bloodsuckers",
       "title": "Bloodsuckers",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -642,24 +722,29 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/bloodsuckers/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/bloodsuckers-css.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-bolo-v1",
       "slug": "bolo",
       "title": "Bolo 0.99.7",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "D",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -673,24 +758,29 @@
       ],
       "priorBrowserGuestHz": 60.172,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-bonk-1-4-2-v1",
       "slug": "bonk-1-4-2",
       "title": "Bonk 1.4.2",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -704,24 +794,29 @@
       ],
       "priorBrowserGuestHz": 58.87,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-bonkheads-deluxe-v1",
       "slug": "bonkheads-deluxe",
       "title": "Bonkheads Deluxe 1.0.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -735,26 +830,31 @@
       ],
       "priorBrowserGuestHz": 60.15,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-brickles-plus-3-0-v1",
       "slug": "brickles-plus-3-0",
       "title": "Brickles Plus 3.0",
       "tier": 2,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": true,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
-        "screenDepth": 8
+        "screenDepth": 1
       },
       "coordinatorRow": 25,
       "coordinatorNativeResult": "N0",
@@ -764,24 +864,29 @@
         "docs/iterations/2026-11-07-library-coordinator/brickles-plus-3-0/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/brickles-css.json"
       ],
-      "conversionPriority": 8
+      "conversionPriority": 8,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-brickoids-millenium-v1",
       "slug": "brickoids-millenium",
       "title": "Brickoids Millenium 1.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -795,24 +900,29 @@
       ],
       "priorBrowserGuestHz": 60.06,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-chiral-v1",
       "slug": "chiral",
       "title": "Chiral 1.0.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -826,26 +936,31 @@
       ],
       "priorBrowserGuestHz": 55.469,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-chrysanthemum-1-01-v1",
       "slug": "chrysanthemum-1-01",
       "title": "Chrysanthemum 1.01",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
-        "screenDepth": 8
+        "screenDepth": 1
       },
       "coordinatorRow": 28,
       "coordinatorNativeResult": "N0",
@@ -856,24 +971,29 @@
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/chrysanthemum.json"
       ],
       "priorBrowserGuestHz": 13.915,
-      "priorBrowserDiagnosticOnly": true
+      "priorBrowserDiagnosticOnly": true,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-columns-v1",
       "slug": "columns",
       "title": "Columns 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -887,24 +1007,29 @@
       ],
       "priorBrowserGuestHz": 60.202,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-crunch-v1",
       "slug": "crunch",
       "title": "Crunch! 2.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -918,24 +1043,29 @@
       ],
       "priorBrowserGuestHz": 60.136,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-cybernation-1-1-1-v1",
       "slug": "cybernation-1-1-1",
       "title": "CyberNation 1.1.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -949,7 +1079,12 @@
       ],
       "priorBrowserGuestHz": 60.143,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-deliverance-v1",
@@ -977,24 +1112,28 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/deliverance/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/deliverance.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: asks for a name and a serial number."
+      }
     },
     {
       "id": "owned-dome-wars-v1",
       "slug": "dome-wars",
       "title": "Dome Wars Public Beta",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1008,24 +1147,29 @@
       ],
       "priorBrowserGuestHz": 60.12,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-drol-v1",
       "slug": "drol",
       "title": "Drol 0.9",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1039,7 +1183,12 @@
       ],
       "priorBrowserGuestHz": 60.126,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-fantastic-voyage-v1",
@@ -1070,24 +1219,28 @@
       ],
       "priorBrowserGuestHz": 14.775,
       "priorBrowserDiagnosticOnly": false,
-      "conversionPriority": 7
+      "conversionPriority": 7,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: starts, but the swimmer answers none of its three sets of keys."
+      }
     },
     {
       "id": "owned-gold-digger-v1",
       "slug": "gold-digger",
       "title": "Gold Digger 1.3.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1101,24 +1254,29 @@
       ],
       "priorBrowserGuestHz": 60.122,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-goldpusher-v1",
       "slug": "goldpusher",
       "title": "GoldPusher 1.5",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "B",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1132,7 +1290,12 @@
       ],
       "priorBrowserGuestHz": 60.087,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-guy-smiley-vs-the-monsters-v1",
@@ -1160,24 +1323,28 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/guy-smiley-vs-the-monsters/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/guy-smiley.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: its window stays white at 1, 4 and 8 bits."
+      }
     },
     {
       "id": "owned-lawyers-v1",
       "slug": "lawyers",
       "title": "Lawyers 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "B",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1191,24 +1358,29 @@
       ],
       "priorBrowserGuestHz": 60.169,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "lemmings-personal-152",
       "slug": "lemmings",
       "title": "Lemmings 1.5.2",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1241,6 +1413,10 @@
         "observation": "The scenario reached Fun level 1 and observed release count changes and pause/resume. Skill assignment remained inconclusive.",
         "gameplayScriptFrontendTicks": 914,
         "gameplayScriptAssertions": 0
+      },
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Played in a window from a simulated Xbox controller. At 640x480 its picture fills the screen; at 800x600 it had a border."
       }
     },
     {
@@ -1269,24 +1445,28 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/macpipes/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/macpipes.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: its registration page does not close, so no game can be started."
+      }
     },
     {
       "id": "owned-maelstrom-v1",
       "slug": "maelstrom",
       "title": "Maelstrom 1.4.3",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1319,6 +1499,10 @@
         "observation": "The start key entered Wave 1. The desktop store gained one startup snapshot; its restoration was outside this probe.",
         "gameplayScriptFrontendTicks": 303,
         "gameplayScriptAssertions": 0
+      },
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Played in a window from a simulated Xbox controller. At 640x480 its picture fills the screen; at 800x600 it had a border."
       }
     },
     {
@@ -1326,17 +1510,17 @@
       "slug": "mantra",
       "title": "Mantra 1.02",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "B",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1350,24 +1534,29 @@
       ],
       "priorBrowserGuestHz": 60.156,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-mantra-ii-v1",
       "slug": "mantra-ii",
       "title": "Mantra II 1.02",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "B",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1398,6 +1587,11 @@
         "audioInitializationWarning": false,
         "sourceImageUnchanged": true,
         "observation": "PPC was confirmed by the runner and the title rendered. The prepared route keeps the selected 68K executable."
+      },
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
       }
     },
     {
@@ -1405,17 +1599,17 @@
       "slug": "nort",
       "title": "Nort",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1426,24 +1620,29 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/nort/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/nort.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "oh-no-more-lemmings-personal-10",
       "slug": "oh-no-more-lemmings",
       "title": "Oh No! More Lemmings 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1457,24 +1656,28 @@
       ],
       "priorBrowserGuestHz": 60.124,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 1
+      "nativeQualificationBatch": 1,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Played in a window from a simulated Xbox controller. At 640x480 its picture fills the screen; at 800x600 it had a border."
+      }
     },
     {
       "id": "owned-oregon-trail-v1",
       "slug": "oregon-trail",
       "title": "Oregon Trail 1.1",
       "tier": 2,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": true,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1488,7 +1691,12 @@
       ],
       "priorBrowserGuestHz": 24.43,
       "priorBrowserDiagnosticOnly": false,
-      "conversionPriority": 6
+      "conversionPriority": 6,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-pac-in-time-v1",
@@ -1519,19 +1727,23 @@
       ],
       "priorBrowserGuestHz": 45.504,
       "priorBrowserDiagnosticOnly": false,
-      "conversionPriority": 5
+      "conversionPriority": 5,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: its opening story goes round and round; New Game does nothing."
+      }
     },
     {
       "id": "owned-pac-the-man-v1",
       "slug": "pac-the-man",
       "title": "Pac the Man 4.5.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
@@ -1550,24 +1762,29 @@
       ],
       "priorBrowserGuestHz": 60.113,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 2
+      "nativeQualificationBatch": 2,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-particleman-1-0-v1",
       "slug": "particleman-1-0",
       "title": "ParticleMan 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1581,19 +1798,24 @@
       ],
       "priorBrowserGuestHz": 60.147,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-polybrid-1-0-v1",
       "slug": "polybrid-1-0",
       "title": "Polybrid 1.0",
       "tier": 2,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": true,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
@@ -1612,24 +1834,29 @@
       ],
       "priorBrowserGuestHz": 29.236,
       "priorBrowserDiagnosticOnly": false,
-      "conversionPriority": 3
+      "conversionPriority": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-prince-of-persia-v1",
       "slug": "prince-of-persia",
       "title": "Prince of Persia 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1662,6 +1889,10 @@
         "observation": "The New Game chord entered the first dungeon room and Escape showed pause. Movement displacement remained inconclusive.",
         "gameplayScriptFrontendTicks": 802,
         "gameplayScriptAssertions": 0
+      },
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Played in a window from a simulated Xbox controller. At 640x480 its picture fills the screen; at 800x600 it had a border."
       }
     },
     {
@@ -1669,17 +1900,17 @@
       "slug": "robowar-4-1-1",
       "title": "RoboWar 4.1.1",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "D",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          512,
+          384
         ],
         "screenDepth": 8
       },
@@ -1692,7 +1923,12 @@
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/robowar.json"
       ],
       "priorBrowserGuestHz": 60.153,
-      "priorBrowserDiagnosticOnly": false
+      "priorBrowserDiagnosticOnly": false,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-ruckus-v1",
@@ -1723,24 +1959,28 @@
       ],
       "priorBrowserGuestHz": 60.138,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: starts and reaches the field, but its colours go wrong once a vehicle is bought."
+      }
     },
     {
       "id": "owned-scruffy-v1",
       "slug": "scruffy",
       "title": "Scruffy",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          512,
+          384
         ],
         "screenDepth": 1
       },
@@ -1754,24 +1994,29 @@
       ],
       "priorBrowserGuestHz": 60.122,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-scruffy-ii-v1",
       "slug": "scruffy-ii",
       "title": "Scruffy II 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 4
       },
@@ -1782,7 +2027,12 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/scruffy-ii/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/scruffy-ii.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-slithereens-v1",
@@ -1810,24 +2060,28 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/slithereens/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/slithereens.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: shows only a slowly changing colour at 8 bits and refuses 4."
+      }
     },
     {
       "id": "owned-spin-doctor-v1",
       "slug": "spin-doctor",
       "title": "Spin Doctor 1.2",
       "tier": 2,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": true,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1841,7 +2095,12 @@
       ],
       "priorBrowserGuestHz": 24.129,
       "priorBrowserDiagnosticOnly": false,
-      "conversionPriority": 1
+      "conversionPriority": 1,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-star-trek-final-unity-v1",
@@ -1871,24 +2130,28 @@
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/star-trek-startup.json"
       ],
       "priorBrowserGuestHz": 9.006,
-      "priorBrowserDiagnosticOnly": true
+      "priorBrowserDiagnosticOnly": true,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: a white box, then black, for 85 seconds."
+      }
     },
     {
       "id": "owned-super-munchers-v1",
       "slug": "super-munchers",
       "title": "Super Munchers",
       "tier": 2,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": true,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "B",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1902,7 +2165,12 @@
       ],
       "priorBrowserGuestHz": 19.325,
       "priorBrowserDiagnosticOnly": false,
-      "conversionPriority": 4
+      "conversionPriority": 4,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-system-s-twilight-v1-0-5-v1",
@@ -1930,24 +2198,28 @@
       "evidencePaths": [
         "docs/iterations/2026-11-07-library-coordinator/system-s-twilight-v1-0-5/report.md",
         "docs/iterations/2026-11-07-library-coordinator/release-browser-reviews/twilight.json"
-      ]
+      ],
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "found": "2026-12-25: cannot save its new game (error -1303), so it does not begin."
+      }
     },
     {
       "id": "owned-the-big-one-v1",
       "slug": "the-big-one",
       "title": "The Big One Demo 1.0",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "A",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          512,
+          384
         ],
         "screenDepth": 1
       },
@@ -1961,24 +2233,29 @@
       ],
       "priorBrowserGuestHz": 60.071,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     },
     {
       "id": "owned-zap-t-balls-v1",
       "slug": "zap-t-balls",
       "title": "Zap'T'Balls",
       "tier": 3,
-      "controllerVerified": false,
+      "controllerVerified": true,
       "physicalControllerVerified": false,
       "html5ConversionCandidate": false,
-      "defaultVisible": false,
+      "defaultVisible": true,
       "controlArchetype": "C",
-      "launchMode": null,
+      "launchMode": "native",
       "classicConfig": {
         "architecture": "68k",
         "screenSize": [
-          800,
-          600
+          640,
+          480
         ],
         "screenDepth": 8
       },
@@ -1992,7 +2269,12 @@
       ],
       "priorBrowserGuestHz": 60.151,
       "priorBrowserDiagnosticOnly": false,
-      "nativeQualificationBatch": 3
+      "nativeQualificationBatch": 3,
+      "nativeKeys": {
+        "checked": "2026-12-25",
+        "how": "Every direction and button of its table was pressed in a headless run and its picture looked at.",
+        "controller": "The release runtime played it in a window from a simulated Xbox controller, 2026-12-25."
+      }
     }
   ]
 }

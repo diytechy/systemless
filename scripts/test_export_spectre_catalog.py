@@ -54,12 +54,12 @@ class ExportSpectreCatalogTest(unittest.TestCase):
         next(game for game in audit["games"] if game["id"] == CLOCKWERX).update(HTML5_ROUTE)
         return audit
 
-    def render(self, audit=None, legacy_title_match=False):
+    def render(self, audit=None, legacy_title_match=False, **more):
         """Dev's export by default: its own audit."""
         return exporter.output_documents(
             audit or self.audit, self.installed, self.additions, exporter.native_controls(),
             self.library, self.root / "systemless.exe",
-            "http://127.0.0.1:8087", legacy_title_match,
+            "http://127.0.0.1:8087", legacy_title_match, **more,
         )
 
     @staticmethod
@@ -71,10 +71,14 @@ class ExportSpectreCatalogTest(unittest.TestCase):
         catalog = outputs["catalog.json"]
         self.assertEqual(catalog["schema"], "systemless-spectre-catalog/1")
         self.assertEqual(len(catalog["games"]), 61)
-        self.assertEqual([game["slug"] for game in catalog["games"] if game["controllerVerified"]], [])
         games = self.games(outputs)
+        # A game counts as verified only on a route of its own that a controller was tried on.
+        for game in catalog["games"]:
+            if game["controllerVerified"]:
+                self.assertEqual(game["launchMode"], "native", game["slug"])
+                self.assertTrue(game["nativeProfile"], game["slug"])
         self.assertEqual(qualification(games["clockwerx"]), EMULATED_CLOCKWERX)
-        self.assertEqual(sum(game["launchMode"] == "native" for game in games.values()), 7)
+        self.assertEqual(sum(game["launchMode"] == "native" for game in games.values()), 49)
         for game in games.values():
             self.assertIn(game["tier"], [1, 2, 3])
             self.assertIn(game["controlArchetype"], "ABCDE")
@@ -110,14 +114,18 @@ class ExportSpectreCatalogTest(unittest.TestCase):
     def test_profiles_match_runtime_bindings_without_reserved_buttons(self):
         documents = self.render()
         profiles = [doc for name, doc in documents.items() if name.startswith("profiles/")]
-        self.assertEqual(len(profiles), 8)
+        self.assertEqual(len(profiles), 50)
         for profile in profiles:
             self.assertEqual(profile["schema"], "controller-overlay-profile/1")
             self.assertTrue(profile["match"]["windowTitleContains"])
             self.assertEqual(profile["match"]["processNames"], ["systemless.exe"])
+            self.assertEqual(profile["picture"], "4:3")
             for section in profile["sections"]:
                 for row in section["rows"]:
                     self.assertNotIn(row["input"], {"PS", "L1", "L2", "Share"})
+        for game in documents["catalog.json"]["games"]:
+            width, height = documents[game["gameConfig"]]["screenSize"]
+            self.assertEqual(width * 3, height * 4, game["slug"])
         for number in (4, 6, 8, 16):
             with self.assertRaisesRegex(ValueError, "reserved"):
                 exporter.checked_button(number)
@@ -131,6 +139,46 @@ class ExportSpectreCatalogTest(unittest.TestCase):
             {"input": "R2", "action": "Save"},
             {"input": "Options", "action": "Restart level"},
         ])
+
+    def test_every_startable_game_has_controls_a_launcher_can_show(self):
+        documents = self.render()
+        for game in documents["catalog.json"]["games"]:
+            if game["launchMode"] != "native":
+                continue
+            config = documents[game["gameConfig"]]
+            pad = config["controls"]["pad"]
+            self.assertTrue(pad.get("directions") or config["controls"].get("mouse"), game["slug"])
+            self.assertTrue(all(button["label"] for button in pad["buttons"].values()), game["slug"])
+            for button in pad["buttons"].values():
+                self.assertEqual(len({"key", "script"} & set(button)) >= 1, True, game["slug"])
+                if "script" in button:
+                    self.assertIn(button["script"], config["controls"]["scripts"], game["slug"])
+            width, height = config["screenSize"]
+            for steps in config["controls"].get("scripts", {}).values():
+                for step in steps:
+                    if "tap" in step:
+                        self.assertTrue(0 <= step["tap"][0] < width and 0 <= step["tap"][1] < height, game["slug"])
+
+    def test_a_shared_folder_is_named_as_every_computer_knows_it(self):
+        private = self.library / "private"
+        private.mkdir()
+        (private / "polybrid-1-0-preview.png").write_bytes(b"")
+        root = r"%SPECTRE_SHARE%\Systemless"
+        documents = self.render(shared_root=root, startable_only=True)
+        catalog = documents["catalog.json"]
+        self.assertEqual(catalog["runtimeExe"], root + r"\bin\systemless.exe")
+        self.assertEqual(len(catalog["games"]), 49)
+        self.assertEqual({game["launchMode"] for game in catalog["games"]}, {"native"})
+        self.assertNotIn("game-config/adventure.json", documents)
+        self.assertNotIn("profiles/systemless-clockwerx.json", documents)
+        game = self.games(documents)["polybrid-1-0"]
+        folder = root + r"\catalog\game-config\private"
+        self.assertEqual(game["imagePath"], folder + r"\polybrid-1-0.img")
+        self.assertEqual(game["art"], folder + r"\polybrid-1-0-preview.png")
+        for game in catalog["games"]:
+            image = documents[game["gameConfig"]]["imagePath"]
+            self.assertRegex(image, r"^private/[^/\\]+\.(img|kpk)$")
+        self.assertNotIn(str(self.root), json.dumps(documents))
 
     def test_legacy_matches_do_not_select_a_game_by_process_alone(self):
         documents = self.render(legacy_title_match=True)

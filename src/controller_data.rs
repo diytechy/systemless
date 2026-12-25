@@ -347,7 +347,24 @@ impl PadButton {
     }
 }
 
-/// Is `name` a key the page can press? The names the held-button layer knows.
+/// Keys only the native runner can press: a game on a television may need them.
+/// The browser page has no such keys, so none of its games may name one.
+pub const NATIVE_KEYS: [&str; 11] = [
+    "Numpad0",
+    "Numpad1",
+    "Numpad3",
+    "Numpad5",
+    "Numpad7",
+    "Numpad9",
+    "NumpadSubtract",
+    "Comma",
+    "Period",
+    "Slash",
+    "Minus",
+];
+
+/// Is `name` a key a control may press? The names the held-button layer knows,
+/// and [`NATIVE_KEYS`].
 pub fn is_key_name(name: &str) -> bool {
     matches!(
         name,
@@ -369,10 +386,11 @@ pub fn is_key_name(name: &str) -> bool {
             | "ArrowRight"
             | "["
             | "]"
-    ) || (name.len() == 1
-        && name
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+    ) || NATIVE_KEYS.contains(&name)
+        || (name.len() == 1
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
 }
 
 /// The Mac's Command key, as the guest gets it.
@@ -1074,11 +1092,21 @@ mod tests {
     }
 
     #[test]
-    fn key_names_are_the_ones_the_page_can_press() {
-        for name in ["Meta", "Space", "Enter", "Escape", "Numpad8", "a", "z", "7"] {
+    fn the_pages_games_name_no_key_only_the_native_runner_has() {
+        let text = include_str!("ottertube-games.json");
+        for name in NATIVE_KEYS {
+            assert!(!text.contains(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn key_names_are_the_ones_a_control_can_press() {
+        for name in [
+            "Meta", "Space", "Enter", "Escape", "Numpad8", "Numpad5", "Comma", "a", "z", "7",
+        ] {
             assert!(is_key_name(name), "{name}");
         }
-        for name in ["", "Command", "A", "F1", "ab", "Numpad5", " "] {
+        for name in ["", "Command", "A", "F1", "ab", "Numpad", ",", " "] {
             assert!(!is_key_name(name), "{name:?}");
         }
         assert!(keys_ok("Meta+n") && keys_ok("Space,Space") && !keys_ok("Meta+") && !keys_ok(""));

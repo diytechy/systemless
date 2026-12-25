@@ -108,6 +108,8 @@ def profile(slug, title, process, window_title, rows, legacy_title_match):
         "schema": "controller-overlay-profile/1",
         "id": f"systemless-{slug}",
         "title": title,
+        # Every screen here is 4:3, so SpectreLaunch has room for the list beside it.
+        "picture": "4:3",
         "match": {
             "processNames": [] if legacy_title_match else [process],
             "windowTitleContains": [window_title],
@@ -141,13 +143,20 @@ def keyed(rows):
 
 
 def output_documents(audit, installed, additions, controls,
-                     library, runtime, web_url, legacy_title_match=False):
+                     library, runtime, web_url, legacy_title_match=False, shared_root=None,
+                     startable_only=False):
+    """`shared_root` names the installed folder as every computer that uses it knows it
+    (`%SPECTRE_SHARE%\\Systemless`, which SpectreLaunch expands). The folder then holds
+    bin/ and catalog/, and catalog/game-config/ holds the images' private/ folder: the
+    runtime reads an image's path from beside its game-config file, so that path is
+    relative and holds no `..`, which SpectreLaunch refuses. `startable_only` leaves out the
+    games no computer can start from this catalogue."""
     if audit.get("schema") != "systemless-spectrelaunch-playability-audit/1":
         raise ValueError("unsupported playability audit")
     if installed.get("schema_version") != 1:
         raise ValueError("unsupported installed route manifest")
-    if len(audit["games"]) != 61 or sum(row["controllerVerified"] for row in audit["games"]) > 40:
-        raise ValueError("expected 61 routes and at most 40 controller-verified games")
+    if len(audit["games"]) != 61:
+        raise ValueError("expected 61 routes")
 
     routes = keyed(installed["entries"])
     build = builtin_settings()
@@ -180,8 +189,13 @@ def output_documents(audit, installed, additions, controls,
         tuning = tuning_defaults(controls_for_game)
         window_title = f"{game['title']} — Systemless"
         classic = game["classicConfig"]
+        image_name, art_name, config_image = str(image), str(art), str(image)
+        if shared_root:
+            config_image = image_rel.as_posix()
+            image_name, art_name = (
+                f"{shared_root}\\catalog\\game-config\\private\\{path.name}" for path in (image, art))
         config = {
-            "imagePath": str(image),
+            "imagePath": config_image,
             "architecture": classic["architecture"],
             "executablePath": source["executable_path"],
             # Blobbo's reviewed save/start scripts reference the tested 640x480 desktop.
@@ -220,6 +234,10 @@ def output_documents(audit, installed, additions, controls,
             # HTML5 route's, not the emulated route's.
             launch_mode, launch_route = None, installed_row["route"]
             tier, controller_verified, physical_verified, default_visible = 3, False, False, False
+        if startable_only and launch_mode is None:
+            for path in filter(None, (config_path, native_profile)):
+                del documents[path]
+            continue
 
         games.append({
             "id": game_id,
@@ -237,16 +255,16 @@ def output_documents(audit, installed, additions, controls,
             "gameConfig": config_path,
             "profile": profile_path,
             "nativeProfile": native_profile,
-            "imagePath": str(image),
+            "imagePath": image_name,
             "imageSha256": digest,
             "architecture": classic["architecture"],
-            "art": str(art) if art.is_file() else None,
+            "art": art_name if art.is_file() else None,
             "tuning": tuning,
         })
 
     documents["catalog.json"] = {
         "schema": "systemless-spectre-catalog/1",
-        "runtimeExe": str(runtime),
+        "runtimeExe": f"{shared_root}\\bin\\{Path(runtime).name}" if shared_root else str(runtime),
         "webServerUrl": web_url,
         "games": games,
     }
@@ -286,6 +304,10 @@ def main():
     parser.add_argument("--legacy-title-match", action="store_true",
                         help="omit process names for SpectreLaunch's process-or-title resolver")
     parser.add_argument("--web-server-url", default="http://127.0.0.1:8087")
+    parser.add_argument("--shared-root",
+                        help="write paths for a folder several computers share, by the name each knows it")
+    parser.add_argument("--startable-only", action="store_true",
+                        help="leave out the games that have no way to start")
     args = parser.parse_args()
     library = args.library.resolve()
     installed = library / "private-library.json"
@@ -296,7 +318,8 @@ def main():
             read_json(args.audit), read_json(installed),
             load_manifest(args.build_manifest, verify_assets=False),
             native_controls(), library,
-            args.runtime_exe.resolve(), args.web_server_url, args.legacy_title_match,
+            args.runtime_exe.resolve(), args.web_server_url, args.legacy_title_match, args.shared_root,
+            args.startable_only,
         )
         write_documents(documents, args.output, library, {path.resolve() for path in inputs})
     except (OSError, ValueError, KeyError) as error:

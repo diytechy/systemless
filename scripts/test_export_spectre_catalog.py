@@ -159,22 +159,20 @@ class ExportSpectreCatalogTest(unittest.TestCase):
                     if "tap" in step:
                         self.assertTrue(0 <= step["tap"][0] < width and 0 <= step["tap"][1] < height, game["slug"])
 
-    def test_a_shared_folder_is_named_as_every_computer_knows_it(self):
+    def test_a_shared_folder_names_its_files_from_the_catalogue(self):
         private = self.library / "private"
         private.mkdir()
         (private / "polybrid-1-0-preview.png").write_bytes(b"")
-        root = r"%SPECTRE_SHARE%\Systemless"
-        documents = self.render(shared_root=root, startable_only=True)
+        documents = self.render(shared=True, startable_only=True)
         catalog = documents["catalog.json"]
-        self.assertEqual(catalog["runtimeExe"], root + r"\bin\systemless.exe")
+        self.assertEqual(catalog["runtimeExe"], "../bin/systemless.exe")
         self.assertEqual(len(catalog["games"]), 49)
         self.assertEqual({game["launchMode"] for game in catalog["games"]}, {"native"})
         self.assertNotIn("game-config/adventure.json", documents)
         self.assertNotIn("profiles/systemless-clockwerx.json", documents)
         game = self.games(documents)["polybrid-1-0"]
-        folder = root + r"\catalog\game-config\private"
-        self.assertEqual(game["imagePath"], folder + r"\polybrid-1-0.img")
-        self.assertEqual(game["art"], folder + r"\polybrid-1-0-preview.png")
+        self.assertEqual(game["imagePath"], "game-config/private/polybrid-1-0.img")
+        self.assertEqual(game["art"], "game-config/private/polybrid-1-0-preview.png")
         for game in catalog["games"]:
             image = documents[game["gameConfig"]]["imagePath"]
             self.assertRegex(image, r"^private/[^/\\]+\.(img|kpk)$")

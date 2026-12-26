@@ -143,14 +143,13 @@ def keyed(rows):
 
 
 def output_documents(audit, installed, additions, controls,
-                     library, runtime, web_url, legacy_title_match=False, shared_root=None,
+                     library, runtime, web_url, legacy_title_match=False, shared=False,
                      startable_only=False):
-    """`shared_root` names the installed folder as every computer that uses it knows it
-    (`%SPECTRE_SHARE%\\Systemless`, which SpectreLaunch expands). The folder then holds
-    bin/ and catalog/, and catalog/game-config/ holds the images' private/ folder: the
-    runtime reads an image's path from beside its game-config file, so that path is
-    relative and holds no `..`, which SpectreLaunch refuses. `startable_only` leaves out the
-    games no computer can start from this catalogue."""
+    """`shared` is for a folder several computers use, each by its own name for the drive: every
+    path is written from the catalogue's folder. The shared folder holds bin/ and catalog/, and
+    catalog/game-config/ holds the images' private/ folder: the runtime reads an image's path
+    from beside its game-config file. Only the runtime's path holds `..`. `startable_only` leaves
+    out the games no computer can start from this catalogue."""
     if audit.get("schema") != "systemless-spectrelaunch-playability-audit/1":
         raise ValueError("unsupported playability audit")
     if installed.get("schema_version") != 1:
@@ -190,10 +189,10 @@ def output_documents(audit, installed, additions, controls,
         window_title = f"{game['title']} — Systemless"
         classic = game["classicConfig"]
         image_name, art_name, config_image = str(image), str(art), str(image)
-        if shared_root:
+        if shared:
             config_image = image_rel.as_posix()
             image_name, art_name = (
-                f"{shared_root}\\catalog\\game-config\\private\\{path.name}" for path in (image, art))
+                f"game-config/private/{path.name}" for path in (image, art))
         config = {
             "imagePath": config_image,
             "architecture": classic["architecture"],
@@ -264,7 +263,7 @@ def output_documents(audit, installed, additions, controls,
 
     documents["catalog.json"] = {
         "schema": "systemless-spectre-catalog/1",
-        "runtimeExe": f"{shared_root}\\bin\\{Path(runtime).name}" if shared_root else str(runtime),
+        "runtimeExe": f"../bin/{Path(runtime).name}" if shared else str(runtime),
         "webServerUrl": web_url,
         "games": games,
     }
@@ -304,8 +303,8 @@ def main():
     parser.add_argument("--legacy-title-match", action="store_true",
                         help="omit process names for SpectreLaunch's process-or-title resolver")
     parser.add_argument("--web-server-url", default="http://127.0.0.1:8087")
-    parser.add_argument("--shared-root",
-                        help="write paths for a folder several computers share, by the name each knows it")
+    parser.add_argument("--shared", action="store_true",
+                        help="write paths from the catalogue's folder, for one that several computers share")
     parser.add_argument("--startable-only", action="store_true",
                         help="leave out the games that have no way to start")
     args = parser.parse_args()
@@ -318,7 +317,7 @@ def main():
             read_json(args.audit), read_json(installed),
             load_manifest(args.build_manifest, verify_assets=False),
             native_controls(), library,
-            args.runtime_exe.resolve(), args.web_server_url, args.legacy_title_match, args.shared_root,
+            args.runtime_exe.resolve(), args.web_server_url, args.legacy_title_match, args.shared,
             args.startable_only,
         )
         write_documents(documents, args.output, library, {path.resolve() for path in inputs})
